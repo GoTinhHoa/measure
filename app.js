@@ -634,7 +634,8 @@ async function pushMeasurementRow(row) {
 
 async function syncToSystem() {
     if (!currentUser) return { ok: false, kind: "blocked", short: "chưa đăng nhập", reason: "Chưa đăng nhập (thiếu tên người đo)" }
-    if (!currentSessionId || boards.length === 0) return { ok: false, kind: "blocked", short: "chưa có dữ liệu", reason: "Chưa có dữ liệu để đồng bộ" }
+    // Chụp lượt (phương án C): gửi được khi máy CHƯA đọc xong — thủ kho soát số; chupLyDoChuaGui chặn khi chưa có ảnh
+    if (!currentSessionId || (boards.length === 0 && !laChupLuot())) return { ok: false, kind: "blocked", short: "chưa có dữ liệu", reason: "Chưa có dữ liệu để đồng bộ" }
     if (laChupLuot() && typeof chupLyDoChuaGui === "function") {
         let lyDo = chupLyDoChuaGui()
         if (lyDo) return { ok: false, kind: "blocked", short: "chưa soát xong", reason: lyDo }

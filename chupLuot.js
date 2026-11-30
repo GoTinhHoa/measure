@@ -1,17 +1,19 @@
-/* ═══════════ CHỤP TỪNG LƯỢT (PA3, chốt 30-11-2026) — CHỈ KIỆN NGUYÊN ═══════════
-   Thợ ghi phấn số đo lên từng tấm (dài dm ở trên, rộng cm ở dưới, viết XUÔI theo hướng chụp),
-   xếp xong một lượt thì chụp 1 ảnh. Cuối kiện bấm "Đọc tất cả" → hàm máy chủ doc-so-tren-tam
-   đọc từng ảnh → thợ soát TỪNG ảnh (chấm số ở mép trái tấm, số máy đọc ở mép phải) → gửi phiếu
-   "chờ duyệt" → thủ kho duyệt ở GTH: Lò sấy › mẻ xếp › Đầu ra.
+/* ═══════════ CHỤP TỪNG LƯỢT (PA3) — CHỈ KIỆN NGUYÊN · phương án C (user chốt 30-11-2026) ═══════════
+   Người xếp ghi phấn số đo lên từng tấm (dài dm trên, rộng cm dưới, viết XUÔI theo hướng chụp), xếp xong
+   một lượt thì chụp. Việc của người xếp CHỈ là bảo đảm ảnh nhìn rõ hết số bằng mắt (máy chấm mờ/tối ngay
+   khi chụp, thợ chọn Dùng / Chụp lại) rồi Gửi — KHÔNG soát, KHÔNG sửa số. Gửi xong điện thoại tự đọc ngầm
+   (hàm máy chủ doc-so-tren-tam tự ghi kết quả vào phieu_do_anh_luot), THỦ KHO soát + sửa số + duyệt ở GTH:
+   Lò sấy › mẻ xếp › Đầu ra › 📸 Chờ duyệt.
 
    Ràng buộc (đừng phá):
-   · Ảnh nằm trong máy (IndexedDB) ngay khi chụp → mất mạng vẫn chụp được; đọc thì cần mạng.
-   · Tải ảnh lên kho XONG mới ghi dòng phieu_do_anh_luot — hàm dọn ảnh chỉ thấy ảnh có dòng,
-     ảnh không có dòng nằm mãi trong kho.
-   · Chụp lại 1 lượt = ghi đè CÙNG đường dẫn (app không có quyền xoá ảnh) + mã ?v= để mạng phân
-     phối không trả ảnh cũ.
-   · Máy luôn báo "chắc chắn" kể cả khi đọc sai (thử 30-11) ⇒ phải soát MỌI tấm, không chỉ tấm nghi ngờ.
-   · Danh sách tấm (boards) là KẾT QUẢ dựng lại từ các lượt — sửa ở lượt, đừng sửa boards trực tiếp.
+   · Ảnh nằm trong máy (IndexedDB) ngay khi chụp → mất mạng vẫn chụp được.
+   · Tải ảnh lên kho XONG mới ghi dòng phieu_do_anh_luot — hàm dọn ảnh chỉ thấy ảnh có dòng.
+   · Chụp lại / xoay = ghi đè CÙNG đường dẫn (app không có quyền xoá ảnh) + mã ?v= mới; hàm đọc chỉ ghi
+     kết quả khi url dòng vẫn đúng ảnh vừa đọc.
+   · Tự xoay: máy báo tấm nằm DỌC → xoay 90° rồi ĐỌC LẠI (ảnh nghiêng chỉ đọc đúng ~75%); phần lớn chữ
+     ngược → quay 180° cho người soát dễ nhìn, số giữ nguyên. Đừng hỏi máy góc xoay (thử 30-11: luôn trả 0).
+   · Nén ảnh qua thẻ <img> (chupNen) — createImageBitmap trên Safari bỏ qua cờ xoay EXIF (v30).
+   · boards dựng lại từ số máy đọc các lượt (chupDungBoards) — đừng sửa boards trực tiếp ở chế độ này.
    Dùng chung biến/hàm của app.js (boards, currentSessionId, sb, showConfirm, syncToSystem…). */
 
 const CHUP_BUCKET = "do-go-anh-luot"
@@ -19,13 +21,9 @@ const CHUP_FN_URL = SUPABASE_URL + "/functions/v1/doc-so-tren-tam"
 const CHUP_DAI = [10, 50], CHUP_RONG = [5, 70]
 const CHUP_DOC_SONG_SONG = 2
 
-let chupTurns = []        // [{turn, path, url, v, trangThai:'chua_doc'|'dang_doc'|'da_doc'|'loi', loi, may:[{l,w,y}], tam:[{l,w,y,sua}], soat}]
+let chupTurns = []        // [{turn, path, url, v, trangThai:'chua_doc'|'dang_doc'|'da_doc'|'loi', loi, tam:[{l,w,y,nguoc}], xoay90, xoay180, canhBao}]
 let chupSid = null        // session đang nạp
-let chupView = "chup"     // 'chup' | 'soat' | 'gui'
-let chupCur = 0           // lượt đang soát (chỉ số trong chupTurns)
-let chupSel = null        // {i, k:'l'|'w'} ô đang sửa
-let chupBuf = ""
-let chupDangDoc = false
+let chupView = "chup"     // 'chup' | 'gui'
 let chupServer = null     // {status, tra_lai_ly_do, tra_lai_by, duyet_by}
 let chupAnhLocal = {}     // turn → objectURL ảnh trong máy
 
@@ -111,12 +109,50 @@ async function chupNen(file, xoay90) {
     } catch { return file }
 }
 
-/* ── Danh sách tấm của phiếu = dựng lại từ các lượt ── */
+/* ── Chấm ảnh mờ / tối ngay sau khi chụp (không cần mạng) ──
+   Độ nét = phương sai Laplace trên ảnh xám thu nhỏ (cạnh dài 320 px); độ sáng = trung bình xám;
+   chói = tỷ lệ điểm gần trắng tuyệt đối. ⚠️ NGƯỠNG TẠM (30-11-2026, chưa có ảnh mờ thật để chỉnh) —
+   vân gỗ nhiều nét nhỏ nên ảnh hơi mờ vẫn có thể qua; đặt lỏng để không báo oan. Chỉ CẢNH BÁO, không chặn. */
+const CHUP_NGUONG = { net: 60, toi: 70, choi: 0.25 } // đo 30-11 trên ảnh mẫu: nét 594–867 · nhoè nhẹ 91–165 (vẫn đọc được) · nhoè rõ 4–33 · sáng thường 150–168, tối 52–58
+async function chupChamAnh(blob) {
+    try {
+        let url = URL.createObjectURL(blob)
+        let img = new Image(); img.src = url; await img.decode(); URL.revokeObjectURL(url)
+        let k = 320 / Math.max(img.naturalWidth, img.naturalHeight)
+        let w = Math.max(8, Math.round(img.naturalWidth * k)), h = Math.max(8, Math.round(img.naturalHeight * k))
+        let cv = document.createElement("canvas"); cv.width = w; cv.height = h
+        let g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h)
+        let px = g.getImageData(0, 0, w, h).data
+        let xam = new Float32Array(w * h), tong = 0, choi = 0
+        for (let i = 0; i < w * h; i++) {
+            let v = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]
+            xam[i] = v; tong += v; if (v > 250) choi++
+        }
+        let s = 0, s2 = 0, n = 0
+        for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+            let i = y * w + x
+            let lap = xam[i - w] + xam[i + w] + xam[i - 1] + xam[i + 1] - 4 * xam[i]
+            s += lap; s2 += lap * lap; n++
+        }
+        let tb = s / n
+        return { net: Math.round(s2 / n - tb * tb), sang: Math.round(tong / (w * h)), choi: choi / (w * h) }
+    } catch { return null }
+}
+function chupLoiAnh(ch) {
+    if (!ch) return ""
+    if (ch.sang < CHUP_NGUONG.toi) return "Ảnh có vẻ TỐI — bật đèn / ra chỗ sáng rồi chụp lại"
+    if (ch.choi > CHUP_NGUONG.choi) return "Ảnh có vẻ CHÓI — đổi góc chụp tránh ánh đèn"
+    if (ch.net < CHUP_NGUONG.net) return "Ảnh có vẻ MỜ / RUNG — giữ chắc máy rồi chụp lại"
+    return ""
+}
+
+/* ── Danh sách tấm của phiếu = dựng lại từ số MÁY đọc của các lượt (người xếp không sửa số —
+   user chốt 30-11-2026; số do thủ kho soát + sửa trên GTH lúc duyệt) ── */
 function chupDungBoards() {
     boards = []
     chupTurns.forEach(t => (t.tam || []).forEach(b => {
         let x = { l: b.l, w: b.w, turn: t.turn }
-        if (b.sua) x.sua = true
+        if (b.nguoc) x.nguoc = true
         boards.push(x)
     }))
     currentTurn = chupTurns.length ? Math.max(...chupTurns.map(t => t.turn)) : 1
@@ -126,19 +162,14 @@ function chupDungBoards() {
     chupLuuState()
 }
 
-/* Gửi được chưa — trả lý do chưa gửi được (rỗng = gửi được). syncToSystem gọi hàm này. */
+/* Gửi được chưa — syncToSystem gọi hàm này. Phương án C: chỉ cần có ảnh, KHÔNG cần đọc xong
+   (điện thoại đọc ngầm sau khi gửi; thủ kho đọc lượt còn thiếu ngay trên GTH). */
 function chupLyDoChuaGui() {
     if (!chupTurns.length) return "Chưa chụp lượt nào"
-    let chuaDoc = chupTurns.filter(t => t.trangThai !== "da_doc").length
-    if (chuaDoc) return chuaDoc + " ảnh chưa đọc xong — bấm Đọc tất cả"
-    let chuaSoat = chupTurns.filter(t => !t.soat).length
-    if (chuaSoat) return "Còn " + chuaSoat + " ảnh chưa soát"
-    let sai = chupTurns.some(t => t.tam.some(b => !chupSoHopLe(b)))
-    if (sai) return "Còn tấm có số ngoài khoảng (ô đỏ) — sửa trước khi gửi"
-    if (!boards.length) return "Chưa có tấm nào"
+    let chuaLen = chupTurns.filter(t => !t.url).length
+    if (chuaLen) return chuaLen + " ảnh chưa tải lên — kiểm tra mạng"
     return ""
 }
-function chupSoHopLe(b) { return b.l >= CHUP_DAI[0] && b.l <= CHUP_DAI[1] && b.w >= CHUP_RONG[0] && b.w <= CHUP_RONG[1] }
 
 /* ── Vào màn (app.js applyInputModeUI gọi khi cách đo = chụp lượt) ── */
 async function chupVao() {
@@ -148,8 +179,7 @@ async function chupVao() {
         chupAnhLocal = {}
         chupSid = currentSessionId
         chupTurns = chupNapState(chupSid)
-        chupView = chupTurns.length && chupTurns.every(t => t.trangThai === "da_doc") ? (chupTurns.every(t => t.soat) ? "gui" : "soat") : "chup"
-        chupCur = 0; chupSel = null; chupBuf = ""; chupServer = null
+        chupView = "chup"; chupServer = null
         chupDungBoards()
         chupDonAnhCu()
     }
@@ -159,7 +189,9 @@ async function chupVao() {
         if (b) chupAnhLocal[t.turn] = URL.createObjectURL(b)
     }))
     chupVe()
-    chupHoiTrangThai()
+    await chupHoiTrangThai()
+    chupTaiLenNgam()
+    if (chupServer && chupServer.status === "chờ duyệt") chupDocNgam()
 }
 async function chupHoiTrangThai() {
     try {
@@ -169,314 +201,254 @@ async function chupHoiTrangThai() {
     } catch {}
 }
 function chupDaKhoa() { return chupServer && !chupServer.deleted && (chupServer.status === "chờ gán" || chupServer.status === "đã gán") }
+function chupDaGui() { return chupServer && !chupServer.deleted && chupServer.status === "chờ duyệt" }
 
 /* ── Vẽ ── */
 function chupVe() {
     let el = document.getElementById("chupCard")
     if (!el) return
     let h = chupBang()
-    h += "<div class='chTabs'>" +
-        ["chup:① Chụp", "soat:② Soát", "gui:③ Gửi"].map(x => { let [k, n] = x.split(":"); return "<button type='button' class='" + (chupView === k ? "on" : "") + "' onclick='chupDoiView(\"" + k + "\")'>" + n + "</button>" }).join("") + "</div>"
-    if (chupView === "chup") h += chupVeChup()
-    else if (chupView === "soat") h += chupVeSoat()
-    else h += chupVeGui()
+    h += "<div class='chTabs chTabs2'>" +
+        ["chup:① Chụp", "gui:② Gửi thủ kho"].map(x => { let [k, n] = x.split(":"); return "<button type='button' class='" + (chupView === k ? "on" : "") + "' onclick='chupDoiView(\"" + k + "\")'>" + n + "</button>" }).join("") + "</div>"
+    h += chupView === "gui" ? chupVeGui() : chupVeChup()
     el.innerHTML = h
-    if (chupView === "soat") chupGanSuKienSoat()
 }
 function chupBang() {
     if (!chupServer || chupServer.deleted) return ""
-    if (chupServer.status === "trả lại") return "<div class='chBang err'>↩ Thủ kho <b>" + chupEsc(chupServer.tra_lai_by || "") + "</b> trả lại: " + chupEsc(chupServer.tra_lai_ly_do || "") + "<br>Sửa theo lý do rồi bấm ③ Gửi lại.</div>"
-    if (chupServer.status === "chờ duyệt") return "<div class='chBang wn'>⏳ Đã gửi — chờ thủ kho duyệt. Sửa tiếp được, gửi lại sẽ cập nhật phiếu.</div>"
-    if (chupDaKhoa()) return "<div class='chBang ok'>✓ Thủ kho " + chupEsc(chupServer.duyet_by || "") + " đã duyệt — phiếu không sửa được nữa. Bấm \"Kiện mới\" để làm kiện khác.</div>"
+    if (chupServer.status === "trả lại") return "<div class='chBang err'>↩ Thủ kho <b>" + chupEsc(chupServer.tra_lai_by || "") + "</b> trả lại: " + chupEsc(chupServer.tra_lai_ly_do || "") + "<br>Chụp lại lượt bị nhắc (bấm vào ảnh) rồi vào ② Gửi lại.</div>"
+    if (chupServer.status === "chờ duyệt") return "<div class='chBang wn'>⏳ Đã gửi — thủ kho đang soát. Ảnh nào mờ vẫn chụp lại được, máy tự gửi bổ sung.</div>"
+    if (chupDaKhoa()) return "<div class='chBang ok'>✓ Thủ kho " + chupEsc(chupServer.duyet_by || "") + " đã duyệt. Bấm \"Kiện mới\" để làm kiện khác.</div>"
     return ""
 }
 function chupEsc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])) }
-function chupDoiView(v) { chupView = v; chupSel = null; chupBuf = ""; chupVe() }
-function chupThumbs(soat) {
+function chupDoiView(v) { chupView = v; chupVe() }
+function chupThumbs() {
     if (!chupTurns.length) return ""
     return "<div class='chThumbs'>" + chupTurns.map((t, i) => {
-        let cls = "chTh"
-        let ic = ""
+        let cls = "chTh", ic = ""
         if (t.trangThai === "loi") { cls += " err"; ic = "!" }
+        else if (!t.url) ic = "↑"
         else if (t.trangThai === "dang_doc") ic = "…"
-        else if (soat && t.soat) { cls += " ok"; ic = "✓" }
-        else if (!soat && t.trangThai === "da_doc") { cls += " ok"; ic = "✓" }
-        if (soat && i === chupCur) cls += " cur"
+        else if (t.trangThai === "da_doc") { cls += " ok"; ic = "✓" }
+        if (t.canhBao) cls += " wn"
         let src = chupAnhLocal[t.turn] || t.url || ""
-        let n = t.trangThai === "da_doc" ? t.tam.length + "t" : ""
-        return "<div class='" + cls + "' onclick='" + (soat ? "chupDenLuot(" + i + ")" : "chupMenuLuot(" + i + ")") + "'>" +
-            (src ? "<img src='" + src + "'>" : "") + "<b>L" + t.turn + (n ? "·" + n : "") + "</b>" + (ic ? "<i>" + ic + "</i>" : "") + "</div>"
+        return "<div class='" + cls + "' onclick='chupMenuLuot(" + i + ")'>" + (src ? "<img src='" + src + "'>" : "") +
+            "<b>L" + t.turn + (t.trangThai === "da_doc" ? "·" + t.tam.length + "t" : "") + "</b>" + (ic ? "<i>" + ic + "</i>" : "") + "</div>"
     }).join("") + "</div>"
 }
 function chupVeChup() {
     let khoa = chupDaKhoa()
     let soTiep = chupTurns.length ? Math.max(...chupTurns.map(t => t.turn)) + 1 : 1
-    let chuaDoc = chupTurns.filter(t => t.trangThai !== "da_doc").length
-    let h = "<div class='chTip'>✍️ Viết <b>xuôi</b> theo hướng chụp · <b>dài trên, rộng dưới</b><br>📷 Chụp lọt trọn số của mọi tấm trong lượt</div>"
-    if (!khoa) {
-        h += "<label class='chShutter'><input type='file' accept='image/*' capture='environment' onchange='chupNhanAnh(this, null)' style='display:none'>📷 CHỤP LƯỢT " + soTiep + "</label>"
-    }
-    h += "<div class='chDem'>Đã chụp <b>" + chupTurns.length + "</b> lượt" + (chupTurns.length ? " · bấm vào ảnh để chụp lại / xoá" : "") + "</div>"
-    h += chupThumbs(false)
-    if (chupTurns.length && !khoa) {
-        if (chuaDoc) h += "<button type='button' class='chBig acc' onclick='chupDocTatCa()'" + (chupDangDoc ? " disabled" : "") + ">" + (chupDangDoc ? "Đang đọc…" : "🔎 Đọc tất cả (" + chuaDoc + " ảnh)") + "</button>"
-        else h += "<button type='button' class='chBig pri' onclick='chupDoiView(\"soat\")'>Soát từng ảnh →</button>"
-    }
-    h += "<div class='chProg' id='chupProg'></div>"
-    h += "<p class='chMut'>Mất mạng vẫn chụp được — ảnh nằm trong máy, có mạng thì bấm đọc.</p>"
+    let h = "<div class='chTip'>✍️ Viết <b>xuôi</b> theo hướng chụp · <b>dài trên, rộng dưới</b><br>📷 Chụp lọt trọn số, đủ sáng, giữ chắc máy — <b>mắt nhìn rõ hết số là được</b></div>"
+    if (!khoa) h += "<label class='chShutter'><input type='file' accept='image/*' capture='environment' onchange='chupNhanAnh(this, null)' style='display:none'>📷 CHỤP LƯỢT " + soTiep + "</label>"
+    h += "<div class='chDem'>Đã chụp <b>" + chupTurns.length + "</b> lượt" + (chupTurns.length ? " · bấm vào ảnh để xem / chụp lại / xoá" : "") + "</div>"
+    h += chupThumbs()
+    if (chupTurns.length && !khoa) h += "<button type='button' class='chBig pri' onclick='chupDoiView(\"gui\")'>Xong kiện → ② Gửi thủ kho</button>"
+    h += "<p class='chMut'>Mất mạng vẫn chụp được — ảnh nằm trong máy, có mạng tự tải lên.</p>"
     return h
 }
 
-/* ── Chụp / chụp lại / xoá lượt ── */
+/* ── Chụp: xem ảnh to + cảnh báo mờ/tối → thợ chọn Dùng ảnh / Chụp lại ── */
 async function chupNhanAnh(input, turnCu) {
     let f = input.files && input.files[0]
     input.value = ""
     if (!f) return
     let blob = await chupNen(f)
+    let loi = chupLoiAnh(await chupChamAnh(blob))
+    chupXemTruoc(blob, turnCu, loi)
+}
+function chupXemTruoc(blob, turnCu, loi) {
+    let url = URL.createObjectURL(blob)
+    let o = document.createElement("div")
+    o.className = "chMenu chXem"
     let turn = turnCu != null ? turnCu : (chupTurns.length ? Math.max(...chupTurns.map(t => t.turn)) + 1 : 1)
+    o.innerHTML = "<div class='in'><div class='tt'>Lượt " + turn + " — nhìn rõ hết số trên các tấm?</div>" +
+        (loi ? "<div class='chLoi chLoiTo'>⚠ " + chupEsc(loi) + "</div>" : "") +
+        "<img src='" + url + "'>" +
+        "<label class='chBig " + (loi ? "acc" : "sec") + "'><input type='file' accept='image/*' capture='environment' style='display:none'>📷 Chụp lại</label>" +
+        "<button type='button' class='chBig " + (loi ? "sec" : "pri") + "'>" + (loi ? "Vẫn dùng ảnh này" : "✓ Rõ, dùng ảnh này") + "</button></div>"
+    document.body.appendChild(o)
+    if (loi && navigator.vibrate) navigator.vibrate([100, 60, 100])
+    let inp = o.querySelector("input"), bt = o.querySelector("button")
+    inp.onchange = () => { o.remove(); URL.revokeObjectURL(url); chupNhanAnh(inp, turnCu) }
+    bt.onclick = async () => { o.remove(); URL.revokeObjectURL(url); await chupLuuAnh(blob, turn, !!loi) }
+}
+async function chupLuuAnh(blob, turn, canhBao) {
     await chupAnhGhi(chupSid + "_" + turn, blob)
     if (chupAnhLocal[turn]) try { URL.revokeObjectURL(chupAnhLocal[turn]) } catch {}
     chupAnhLocal[turn] = URL.createObjectURL(blob)
     let t = chupTurns.find(x => x.turn === turn)
-    if (t) { t.trangThai = "chua_doc"; t.loi = ""; t.may = []; t.tam = []; t.soat = false; t.url = ""; t.v = Date.now() }
-    else chupTurns.push({ turn, path: "", url: "", v: Date.now(), trangThai: "chua_doc", loi: "", may: [], tam: [], soat: false })
-    chupDungBoards()
-    chupVe()
+    let moi = { trangThai: "chua_doc", loi: "", tam: [], url: "", path: "", v: Date.now(), xoay90: false, xoay180: false, canhBao }
+    if (t) Object.assign(t, moi)
+    else chupTurns.push({ turn, ...moi })
+    chupTurns.sort((a, b) => a.turn - b.turn)
+    chupDungBoards(); chupVe()
     if (navigator.vibrate) navigator.vibrate(40)
-    showToast("Đã chụp lượt " + turn, "success", 1500)
+    showToast("Đã lưu lượt " + turn, "success", 1200)
+    await chupTaiLenNgam()
+    if (chupDaGui()) chupDocNgam() // đã gửi rồi mà chụp lại → đọc + gửi bổ sung ngay
 }
 function chupMenuLuot(i) {
-    if (chupDaKhoa()) return
     let t = chupTurns[i]
-    let el = document.getElementById("chupCard")
+    let src = chupAnhLocal[t.turn] || t.url
+    let khoa = chupDaKhoa()
     let o = document.createElement("div")
     o.className = "chMenu"
-    o.innerHTML = "<div class='in'><div class='tt'>Lượt " + t.turn + (t.trangThai === "da_doc" ? " · " + t.tam.length + " tấm" : "") + "</div>" +
-        ((chupAnhLocal[t.turn] || t.url) ? "<img src='" + (chupAnhLocal[t.turn] || t.url) + "'>" : "") +
+    o.innerHTML = "<div class='in'><div class='tt'>Lượt " + t.turn + (t.trangThai === "da_doc" ? " · máy đọc " + t.tam.length + " tấm" : "") + "</div>" +
+        (src ? "<img src='" + src + "'>" : "") +
         (t.loi ? "<div class='chLoi'>" + chupEsc(t.loi) + "</div>" : "") +
-        "<label class='chBig acc'><input type='file' accept='image/*' capture='environment' style='display:none'>📷 Chụp lại lượt này</label>" +
-        "<button type='button' class='chBig sec'>⟳ Xoay ảnh 90° (ảnh bị nằm ngang)</button>" +
-        "<button type='button' class='chBig dg'>🗑 Xoá lượt này</button><button type='button' class='chBig sec'>Đóng</button></div>"
-    el.appendChild(o)
-    let [inp] = o.querySelectorAll("input")
-    let [btXoay, btXoa, btDong] = o.querySelectorAll("button")
-    btXoay.onclick = async () => { o.remove(); await chupXoayLuot(t.turn) }
-    inp.onchange = () => { chupNhanAnh(inp, t.turn); o.remove() }
-    btDong.onclick = () => o.remove()
-    btXoa.onclick = () => {
+        (khoa ? "" : "<label class='chBig acc'><input type='file' accept='image/*' capture='environment' style='display:none'>📷 Chụp lại lượt này</label>" +
+            "<button type='button' class='chBig sec' data-k='xoay'>⟳ Xoay ảnh 90° (ảnh bị nằm ngang)</button>" +
+            "<button type='button' class='chBig dg' data-k='xoa'>🗑 Xoá lượt này</button>") +
+        "<button type='button' class='chBig sec' data-k='dong'>Đóng</button></div>"
+    document.body.appendChild(o)
+    let inp = o.querySelector("input")
+    if (inp) inp.onchange = () => { o.remove(); chupNhanAnh(inp, t.turn) }
+    o.querySelectorAll("button").forEach(b => b.onclick = async () => {
         o.remove()
-        showConfirm("Xoá lượt " + t.turn + "?", (t.tam.length ? t.tam.length + " tấm của lượt này sẽ bị bỏ khỏi phiếu." : "Ảnh lượt này sẽ bị bỏ."), async () => {
+        if (b.dataset.k === "xoay") await chupXoayLuot(t.turn)
+        if (b.dataset.k === "xoa") showConfirm("Xoá lượt " + t.turn + "?", "Ảnh và số máy đọc của lượt này sẽ bị bỏ khỏi phiếu.", async () => {
             chupTurns.splice(i, 1)
             await chupAnhXoa(chupSid + "_" + t.turn)
-            if (chupCur >= chupTurns.length) chupCur = Math.max(0, chupTurns.length - 1)
             chupDungBoards(); chupVe()
+            if (chupDaGui()) chupGuiNgam()
         }, "Xoá lượt")
-    }
+    })
 }
-
-/* Xoay ảnh lượt 90° theo chiều kim đồng hồ — máy nào vẫn lưu lệch thì thợ tự xoay; xoay xong phải đọc lại
-   (số đã đọc + chấm vị trí tính trên ảnh cũ). Ghi đè cùng đường dẫn khi tải lên, mã ?v= mới. */
+/* Xoay ảnh lượt 90° (thợ tự bấm) — xoay xong đọc lại; ghi đè cùng đường dẫn + mã ?v= mới */
 async function chupXoayLuot(turn) {
     let blob = await chupAnhDoc(chupSid + "_" + turn)
     if (!blob) { showToast("Mất ảnh trong máy — chụp lại lượt này", "error"); return }
     let moi = await chupNen(new File([blob], "luot.jpg", { type: "image/jpeg" }), true)
-    await chupAnhGhi(chupSid + "_" + turn, moi)
-    if (chupAnhLocal[turn]) try { URL.revokeObjectURL(chupAnhLocal[turn]) } catch {}
-    chupAnhLocal[turn] = URL.createObjectURL(moi)
     let t = chupTurns.find(x => x.turn === turn)
-    if (t) { t.trangThai = "chua_doc"; t.loi = ""; t.may = []; t.tam = []; t.soat = false; t.url = ""; t.v = Date.now() }
-    chupView = "chup"
-    chupDungBoards(); chupVe()
-    showToast("Đã xoay lượt " + turn + " — bấm Đọc tất cả để đọc lại", "success", 3000)
+    await chupLuuAnh(moi, turn, t ? t.canhBao : false)
 }
 
-/* ── Đọc tất cả: tải ảnh lên kho → ghi dòng ảnh lượt → gọi hàm đọc ── */
-async function chupDocTatCa() {
-    if (chupDangDoc) return
-    if (!navigator.onLine) { showToast("Đang mất mạng — có mạng rồi bấm đọc lại", "error", 4000); return }
-    let codeHash = getDeviceCodeHash()
-    if (!codeHash) { showToast("Máy chưa có mã thiết bị — không đọc ảnh được", "error", 4000); return }
-    let ds = chupTurns.filter(t => t.trangThai !== "da_doc")
-    if (!ds.length) return
-    chupDangDoc = true
-    let xong = 0, hong = 0
-    let ve = () => { let p = document.getElementById("chupProg"); if (p) p.innerHTML = "<div class='bar'><div style='width:" + Math.round(xong / ds.length * 100) + "%'></div></div>Đọc " + xong + " / " + ds.length + " ảnh" + (hong ? " · <b style='color:#DC2626'>" + hong + " hỏng</b>" : "") }
-    chupVe(); ve()
-    let hang = ds.slice()
-    async function tho() {
-        while (hang.length) {
-            let t = hang.shift()
-            t.trangThai = "dang_doc"; t.loi = ""
-            try { await chupDocMot(t, codeHash) } catch (e) { t.trangThai = "loi"; t.loi = e.message || String(e); hong++ }
-            xong++
-            chupLuuState(); chupVe(); ve()
-        }
-    }
-    await Promise.all(Array.from({ length: CHUP_DOC_SONG_SONG }, tho))
-    chupDangDoc = false
-    chupDungBoards()
-    if (!hong) { chupView = "soat"; chupCur = 0; showToast("Đã đọc xong " + ds.length + " ảnh — soát từng ảnh", "success") }
-    else showToast(hong + " ảnh đọc hỏng (ô đỏ) — bấm Đọc tất cả để đọc lại, hoặc soát rồi gõ tay", "error", 5000)
-    chupVe()
-}
-async function chupDocMot(t, codeHash) {
-    let blob = await chupAnhDoc(chupSid + "_" + t.turn)
-    if (!t.url) {
-        if (!blob) throw new Error("Mất ảnh trong máy — chụp lại lượt này")
-        let path = chupSid + "/" + t.turn + ".jpg"
-        let up = await sb.storage.from(CHUP_BUCKET).upload(path, blob, { upsert: true, contentType: "image/jpeg" })
-        if (up.error) throw new Error("Tải ảnh lên: " + up.error.message)
-        let pub = sb.storage.from(CHUP_BUCKET).getPublicUrl(path).data.publicUrl
-        t.path = path
-        t.url = pub + "?v=" + (t.v || Date.now())
-        // Ghi dòng SAU khi ảnh đã lên — hàm dọn ảnh chỉ thấy ảnh có dòng
-        let { error } = await sb.from("phieu_do_anh_luot").upsert({ session_id: chupSid, turn: t.turn, storage_path: path, url: t.url }, { onConflict: "session_id,turn" })
-        if (error) throw new Error("Ghi ảnh lượt: " + error.message)
-    }
-    let ctl = new AbortController()
-    let hen = setTimeout(() => ctl.abort(), 90000)
-    let res, kq
+/* ── Tải ảnh lên kho ngầm: ảnh lên XONG mới ghi dòng phieu_do_anh_luot (hàm dọn chỉ thấy ảnh có dòng) ── */
+let chupDangTai = false
+async function chupTaiLenNgam() {
+    if (chupDangTai || !navigator.onLine) return
+    chupDangTai = true
     try {
-        res = await fetch(CHUP_FN_URL, {
+        for (let t of chupTurns.filter(x => !x.url)) {
+            try { await chupTaiMot(t) } catch (e) { t.loi = "Tải ảnh lên: " + (e.message || e) }
+            chupLuuState(); chupVe()
+        }
+    } finally { chupDangTai = false }
+}
+async function chupTaiMot(t) {
+    let blob = await chupAnhDoc(chupSid + "_" + t.turn)
+    if (!blob) throw new Error("Mất ảnh trong máy — chụp lại lượt này")
+    let path = chupSid + "/" + t.turn + ".jpg"
+    let up = await sb.storage.from(CHUP_BUCKET).upload(path, blob, { upsert: true, contentType: "image/jpeg" })
+    if (up.error) throw new Error(up.error.message)
+    t.path = path
+    t.url = sb.storage.from(CHUP_BUCKET).getPublicUrl(path).data.publicUrl + "?v=" + (t.v || Date.now())
+    let { error } = await sb.from("phieu_do_anh_luot").upsert({ session_id: chupSid, turn: t.turn, storage_path: path, url: t.url, may_doc: null }, { onConflict: "session_id,turn" })
+    if (error) { t.url = ""; throw new Error(error.message) }
+    t.loi = ""
+}
+
+/* ── Đọc ngầm sau khi gửi: tự xoay 90° khi tấm nằm dọc (đọc lại), quay 180° cho dễ nhìn khi
+   phần lớn chữ ngược (số giữ nguyên). Đọc xong gửi bổ sung số cho thủ kho. ── */
+let chupDangDoc = false
+async function chupDocNgam() {
+    if (chupDangDoc || !navigator.onLine) return
+    let codeHash = getDeviceCodeHash()
+    if (!codeHash) return
+    chupDangDoc = true
+    try {
+        await chupTaiLenNgam()
+        let hang = chupTurns.filter(t => t.url && t.trangThai !== "da_doc")
+        async function tho() {
+            while (hang.length) {
+                let t = hang.shift()
+                t.trangThai = "dang_doc"; chupVe()
+                try { await chupDocMot(t, codeHash) } catch (e) { t.trangThai = "loi"; t.loi = "Máy đọc: " + (e.message || e) }
+                chupDungBoards(); chupVe()
+            }
+        }
+        await Promise.all(Array.from({ length: CHUP_DOC_SONG_SONG }, tho))
+    } finally { chupDangDoc = false }
+    if (chupDaGui()) chupGuiNgam()
+}
+async function chupGoiDoc(t, codeHash) {
+    let ctl = new AbortController(), hen = setTimeout(() => ctl.abort(), 90000)
+    try {
+        let res = await fetch(CHUP_FN_URL, {
             method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
             body: JSON.stringify({ codeHash, imageUrl: t.url, sessionId: chupSid, turn: t.turn, nguoi: currentUser })
         })
-        kq = await res.json()
+        let kq = await res.json()
+        if (!res.ok || !kq.success) throw new Error(kq && kq.error ? kq.error : "máy chủ báo lỗi " + res.status)
+        return kq
     } finally { clearTimeout(hen) }
-    if (!res.ok || !kq.success) throw new Error(kq && kq.error ? kq.error : "Máy chủ báo lỗi " + res.status)
-    t.may = (kq.tam || []).map(b => ({ l: b.l, w: b.w, y: b.y }))
-    t.tam = t.may.map(b => ({ l: b.l, w: b.w, y: b.y, sua: false }))
-    t.trangThai = "da_doc"; t.soat = false
-    sb.from("phieu_do_anh_luot").update({ may_doc: t.may, nha_ai: kq.provider, model: kq.model }).eq("session_id", chupSid).eq("turn", t.turn).then(() => {})
 }
-
-/* ── Soát từng ảnh ── */
-function chupDenLuot(i) { chupCur = i; chupSel = null; chupBuf = ""; chupVe() }
-function chupVeSoat() {
-    if (!chupTurns.length) return "<p class='chMut'>Chưa chụp lượt nào.</p>"
-    if (chupCur >= chupTurns.length) chupCur = 0
-    let t = chupTurns[chupCur]
-    let khoa = chupDaKhoa()
-    let nhieu = t.tam.length > 4
-    let src = chupAnhLocal[t.turn] || t.url || ""
-    let h = chupThumbs(true)
-    h += "<div class='chPhoto" + (nhieu ? " nho" : "") + "' id='chupPhoto'>" + (src ? "<img src='" + src + "'>" : "<div class='chMut' style='padding:40px 8px;color:#fff'>Không còn ảnh trong máy</div>")
-    t.tam.forEach((b, i) => {
-        let y = b.y != null ? b.y : Math.round((i + 0.5) * 100 / Math.max(1, t.tam.length))
-        let chon = chupSel && chupSel.i === i
-        h += "<div class='chMk" + (chon ? " sel" : "") + "' style='top:" + y + "%'>" + (i + 1) + "</div>"
-        h += "<div class='chTg" + (chon ? " sel" : b.sua ? " sua" : "") + (chupSoHopLe(b) ? "" : " err") + "' style='top:" + y + "%'>" + b.l + "·" + b.w + "</div>"
-    })
-    h += "</div>"
-    h += "<div class='chNav'><button type='button' onclick='chupDenLuot(" + Math.max(0, chupCur - 1) + ")'>◀</button><span>Lượt " + t.turn + " · " + (chupCur + 1) + "/" + chupTurns.length + " · " + t.tam.length + " tấm</span><button type='button' onclick='chupDenLuot(" + Math.min(chupTurns.length - 1, chupCur + 1) + ")'>▶</button></div>"
-    if (t.trangThai === "loi") h += "<div class='chLoi'>Ảnh này đọc hỏng: " + chupEsc(t.loi) + " — bấm ＋ Thêm tấm để gõ tay, hoặc quay lại ① Chụp để đọc lại.</div>"
-    if (t.trangThai === "chua_doc" || t.trangThai === "dang_doc") h += "<div class='chLoi'>Ảnh này chưa đọc — quay lại ① Chụp bấm Đọc tất cả.</div>"
-    h += "<div class='chDs" + (nhieu ? " nho" : "") + "'>" + t.tam.map((b, i) => {
-        let sl = chupSel && chupSel.i === i && chupSel.k === "l", sw = chupSel && chupSel.i === i && chupSel.k === "w"
-        let vl = sl && chupBuf ? chupBuf : b.l, vw = sw && chupBuf ? chupBuf : b.w
-        let sai = !chupSoHopLe(b)
-        return "<div class='chTam'><span class='n'>" + (i + 1) + "</span>" +
-            "<div class='o" + (sl ? " sel" : "") + (b.sua ? " sua" : "") + (sai && !sl ? " err" : "") + "' data-i='" + i + "' data-k='l'><small>dài</small>" + vl + "</div>" +
-            "<div class='o" + (sw ? " sel" : "") + (b.sua ? " sua" : "") + (sai && !sw ? " err" : "") + "' data-i='" + i + "' data-k='w'><small>rộng</small>" + vw + "</div>" +
-            (khoa ? "<span></span>" : "<button type='button' class='x' data-i='" + i + "'>✕</button>") + "</div>"
-    }).join("") + "</div>"
-    if (chupSel && !khoa) {
-        h += "<div class='chMini'>" + ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫", "Xong"].map(k => "<button type='button' class='" + (k.length > 1 ? "fn" : "") + "' data-k='" + k + "'>" + k + "</button>").join("") + "</div>"
-    } else if (!khoa) {
-        h += "<div class='chHai'><button type='button' onclick='chupThemTam()'>＋ Thêm tấm</button><button type='button' class='ok' onclick='chupDungHet()'>✓ Đúng hết → ảnh sau</button></div>"
+async function chupDocMot(t, codeHash) {
+    let kq = await chupGoiDoc(t, codeHash)
+    // Tấm nằm DỌC trong ảnh (cầm máy ngang): đọc ảnh nghiêng chỉ ~75% (thử 30-11) → xoay 90° rồi đọc lại
+    if (kq.huong === "doc" && !t.xoay90) {
+        let blob = await chupAnhDoc(chupSid + "_" + t.turn)
+        let moi = await chupNen(new File([blob], "luot.jpg", { type: "image/jpeg" }), true)
+        await chupAnhGhi(chupSid + "_" + t.turn, moi)
+        if (chupAnhLocal[t.turn]) try { URL.revokeObjectURL(chupAnhLocal[t.turn]) } catch {}
+        chupAnhLocal[t.turn] = URL.createObjectURL(moi)
+        t.xoay90 = true; t.url = ""; t.v = Date.now()
+        await chupTaiMot(t)
+        kq = await chupGoiDoc(t, codeHash)
     }
-    return h
-}
-function chupGanSuKienSoat() {
-    let el = document.getElementById("chupCard")
-    if (chupDaKhoa()) return
-    el.querySelectorAll(".chTam .o").forEach(o => o.onclick = () => { chupSel = { i: +o.dataset.i, k: o.dataset.k }; chupBuf = ""; chupVe() })
-    el.querySelectorAll(".chTam .x").forEach(b => b.onclick = () => chupHoiBo(+b.dataset.i))
-    el.querySelectorAll(".chMini button").forEach(b => b.onclick = () => chupPhim(b.dataset.k))
-    let ph = document.getElementById("chupPhoto")
-    if (ph) ph.onclick = chupPhongTo
-}
-function chupPhim(k) {
-    if (!chupSel) return
-    let t = chupTurns[chupCur], b = t.tam[chupSel.i]
-    if (k === "⌫") { chupBuf = chupBuf.slice(0, -1); chupVe(); return }
-    if (k === "Xong") { chupSel = null; chupBuf = ""; chupVe(); return }
-    chupBuf += k
-    if (chupBuf.length === 2) {
-        let v = parseInt(chupBuf, 10)
-        if (b[chupSel.k] !== v) { b[chupSel.k] = v; b.sua = true; t.soat = false }
-        chupBuf = ""
-        // gõ xong dài thì tự nhảy sang rộng cùng tấm; xong rộng thì đóng bàn phím
-        chupSel = chupSel.k === "l" ? { i: chupSel.i, k: "w" } : null
-        chupDungBoards()
-        if (!chupSel) speakLines([numberToVi(b.l), numberToVi(b.w)])
+    let tam = (kq.tam || []).map(b => ({ l: b.l, w: b.w, y: b.y, nguoc: !!b.nguoc }))
+    // Phần lớn chữ ngược → quay ảnh 180° cho người soát đọc xuôi; số đã đọc giữ nguyên, vị trí lật lại
+    let soNguoc = tam.filter(b => b.nguoc).length
+    if (tam.length && soNguoc * 2 > tam.length && !t.xoay180) {
+        let blob = await chupAnhDoc(chupSid + "_" + t.turn)
+        let mot = await chupNen(new File([blob], "a.jpg", { type: "image/jpeg" }), true)
+        let hai = await chupNen(new File([mot], "b.jpg", { type: "image/jpeg" }), true)
+        await chupAnhGhi(chupSid + "_" + t.turn, hai)
+        if (chupAnhLocal[t.turn]) try { URL.revokeObjectURL(chupAnhLocal[t.turn]) } catch {}
+        chupAnhLocal[t.turn] = URL.createObjectURL(hai)
+        tam = tam.map(b => ({ ...b, y: b.y != null ? 100 - b.y : null, nguoc: !b.nguoc })).reverse()
+        t.xoay180 = true; t.url = ""; t.v = Date.now()
+        await chupTaiMot(t)
+        await sb.from("phieu_do_anh_luot").update({ may_doc: tam, nha_ai: kq.provider, model: kq.model }).eq("session_id", chupSid).eq("turn", t.turn)
+    } else if (!kq.daGhi) {
+        await sb.from("phieu_do_anh_luot").update({ may_doc: tam, nha_ai: kq.provider, model: kq.model }).eq("session_id", chupSid).eq("turn", t.turn).eq("url", t.url)
     }
-    chupVe()
-}
-function chupHoiBo(i) {
-    let t = chupTurns[chupCur], b = t.tam[i]
-    speakLines(["Bỏ tấm " + numberToVi(b.l) + ", " + numberToVi(b.w) + "?"])
-    showConfirm("Bỏ tấm số " + (i + 1) + " của lượt " + t.turn + "?", b.l + " × " + b.w, () => {
-        t.tam.splice(i, 1); t.soat = false; chupSel = null; chupDungBoards(); chupVe()
-    }, "Bỏ tấm")
-}
-function chupThemTam() {
-    let t = chupTurns[chupCur]
-    t.tam.push({ l: 0, w: 0, y: null, sua: true })
-    t.soat = false
-    chupSel = { i: t.tam.length - 1, k: "l" }; chupBuf = ""
-    chupDungBoards(); chupVe()
-}
-function chupDungHet() {
-    let t = chupTurns[chupCur]
-    if (t.trangThai !== "da_doc" && !t.tam.length) { showToast("Ảnh này chưa có tấm nào — đọc lại hoặc ＋ Thêm tấm", "warning"); return }
-    if (t.tam.some(b => !chupSoHopLe(b))) { showToast("Còn tấm có số ngoài khoảng (ô đỏ) — dài 10–50, rộng 5–70", "error", 4000); return }
-    if (t.trangThai !== "da_doc") t.trangThai = "da_doc" // ảnh hỏng nhưng thợ đã gõ tay đủ
-    t.soat = true
-    chupLuuState()
-    let sau = chupTurns.findIndex((x, i) => i > chupCur && !x.soat)
-    if (sau < 0) sau = chupTurns.findIndex(x => !x.soat)
-    if (sau < 0) { chupView = "gui"; showToast("Đã soát hết " + chupTurns.length + " ảnh", "success") }
-    else chupCur = sau
-    chupSel = null
-    chupVe()
-}
-function chupPhongTo() {
-    let t = chupTurns[chupCur]
-    let src = chupAnhLocal[t.turn] || t.url
-    if (!src) return
-    let o = document.createElement("div")
-    o.className = "chZoom"
-    o.innerHTML = "<button type='button'>✕ Đóng</button><div class='w'><img src='" + src + "'>" +
-        t.tam.map((b, i) => "<div class='chTg' style='top:" + (b.y != null ? b.y : Math.round((i + 0.5) * 100 / t.tam.length)) + "%'>" + (i + 1) + ") " + b.l + "·" + b.w + "</div>").join("") + "</div>"
-    o.querySelector("button").onclick = () => o.remove()
-    document.body.appendChild(o)
+    t.tam = tam
+    t.trangThai = "da_doc"; t.loi = ""
 }
 
 /* ── Gửi ── */
 function chupVeGui() {
     let lyDo = chupLyDoChuaGui()
-    let sua = boards.filter(b => b.sua).length
-    let vol = calcVolumeFromBoards(boards, thickness.value)
-    let order = [], cols = {}
-    boards.forEach(b => { if (!cols[b.l]) { cols[b.l] = []; order.push(b.l) } cols[b.l].push(b) })
+    let docXong = chupTurns.filter(t => t.trangThai === "da_doc").length
+    let canhBao = chupTurns.filter(t => t.canhBao).length
     let h = "<div class='chKv'><span>Số lượt / ảnh</span><b>" + chupTurns.length + "</b></div>" +
-        "<div class='chKv'><span>Tổng số tấm</span><b>" + boards.length + "</b></div>" +
-        "<div class='chKv'><span>Khối lượng</span><b>" + vol.toFixed(4) + " m³</b></div>" +
-        "<div class='chKv'><span>Tấm sửa tay</span><b>" + sua + "</b></div>"
-    if (boards.length) h += "<div class='padView' style='height:auto;max-height:220px'><div class='padPaper'>" + order.map(l => "<div class='padCol'><div class='h'>" + l + "</div>" + cols[l].map(b => "<div class='v" + (b.sua ? " mm" : "") + "'>" + b.w + "</div>").join("") + "<div class='c'>" + cols[l].length + " t</div></div>").join("") + "</div></div>"
+        "<div class='chKv'><span>Ảnh đã tải lên</span><b>" + chupTurns.filter(t => t.url).length + " / " + chupTurns.length + "</b></div>" +
+        "<div class='chKv'><span>Máy đã đọc</span><b>" + docXong + " / " + chupTurns.length + " ảnh · " + boards.length + " tấm</b></div>" +
+        (canhBao ? "<div class='chKv'><span>Ảnh bị cảnh báo mờ/tối</span><b style='color:#B45309'>" + canhBao + "</b></div>" : "")
+    h += chupThumbs()
     if (chupDaKhoa()) return h
     if (lyDo) h += "<div class='chLoi'>Chưa gửi được: " + chupEsc(lyDo) + "</div>"
-    let laGuiLai = chupServer && (chupServer.status === "chờ duyệt" || chupServer.status === "trả lại")
-    h += "<button type='button' class='chBig pri' onclick='chupGui()'" + (lyDo ? " disabled" : "") + ">📤 " + (laGuiLai ? "Gửi lại cho thủ kho" : "Gửi thủ kho duyệt") + "</button>"
-    h += "<p class='chMut'>Gửi xong vẫn sửa được cho tới khi thủ kho duyệt.</p>"
+    let laGuiLai = chupServer && !chupServer.deleted && (chupServer.status === "chờ duyệt" || chupServer.status === "trả lại")
+    h += "<button type='button' class='chBig pri' onclick='chupGui()'" + (lyDo ? " disabled" : "") + ">📤 " + (laGuiLai ? "Gửi lại cho thủ kho" : "Gửi thủ kho") + "</button>"
+    h += "<p class='chMut'>Không cần chờ máy đọc xong — thủ kho soát số. Việc của người xếp: ảnh nhìn rõ hết số.</p>"
     return h
 }
 async function chupGui() {
+    await chupTaiLenNgam()
     showToast("Đang gửi...", "warning", 30000)
     let r = await syncToSystem()
-    if (r.ok) showToast("Đã gửi — chờ thủ kho duyệt ✓", "success", 3000)
+    if (r.ok) showToast("Đã gửi thủ kho ✓", "success", 3000)
     else if (r.queued) showToast("⚠ Chưa gửi được (" + r.reason + ") — máy sẽ tự gửi lại khi có mạng", "error", 6000)
     else showToast("⚠ " + r.reason, "error", 6000)
     await chupHoiTrangThai()
+    if (chupDaGui()) chupDocNgam()
+}
+/* Gửi bổ sung lặng lẽ (sau khi đọc xong / chụp lại) — chỉ khi phiếu đang "chờ duyệt";
+   phiếu bị trả lại thì để thợ tự bấm Gửi lại sau khi chụp lại xong các lượt bị nhắc. */
+async function chupGuiNgam() {
+    await chupHoiTrangThai()
+    if (!chupDaGui()) return
+    try { await syncToSystem() } catch {}
 }
