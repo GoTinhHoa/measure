@@ -125,7 +125,15 @@
                     <span class="toggleLabel" style="font-size:13px;color:var(--tm,#9A8878)">Soạn lẻ</span>
                 </div>
             </div>
-            <div class="gridCountRow">
+            <div class="cachDoRow">
+                <span class="fieldLabel" style="margin:0">Cách đo</span>
+                <div class="cachDoSeg">
+                    <button type="button" id="cachDoPad" onclick="setInputMode('pad')">⌨️ Bàn phím số</button>
+                    <button type="button" id="cachDoGrid" onclick="setInputMode('grid')">▦ Lưới nút</button>
+                    <button type="button" id="cachDoChup" onclick="setInputMode('chup')" style="display:none">📸 Chụp lượt</button>
+                </div>
+            </div>
+            <div class="gridCountRow" id="gridCountRow">
                 <span class="gridCountLabel">Số nút / hàng</span>
                 <button class="smallBtn" onclick="gridMinus()">−</button>
                 <span class="gridCountVal" id="gridCount">6</span>
@@ -171,7 +179,7 @@
                 </div>
             </div>
         </div>
-        <div class="card">
+        <div class="card" id="gridLenCard">
             <div class="panelHeader">
                 <b>Dài (dm)</b>
                 <div class="rangeGroup">
@@ -190,7 +198,7 @@
             <div id="lenTabs" class="tabBar"></div>
             <div id="lengthGrid" class="grid"></div>
         </div>
-        <div class="card">
+        <div class="card" id="gridWidCard">
             <div class="panelHeader">
                 <b>Rộng (cm)</b>
                 <div class="rangeGroup">
@@ -209,7 +217,25 @@
             <div id="widTabs" class="tabBar"></div>
             <div id="widthGrid" class="grid disabled"></div>
         </div>
-        <div class="card boardPanel">
+        <!-- BÀN PHÍM SỐ (PA2) — gõ 4 số (gỗ Mỹ 6 số), đủ số là tấm tự vào list -->
+        <div class="card" id="padCard" style="display:none">
+            <div class="padTop">
+                <div class="padSeg">
+                    <button type="button" id="padViewCot" onclick="setPadView('cot')">▥ Theo cột dài</button>
+                    <button type="button" id="padViewLuot" onclick="setPadView('luot')">☰ Theo lượt</button>
+                </div>
+            </div>
+            <div id="padView" class="padView"></div>
+            <div class="padDisp">
+                <div class="padBox" id="padBoxDai"><div class="padBoxLbl">DÀI (dm)</div><div class="padDigits" id="padDai"></div></div>
+                <div class="padBox" id="padBoxRong"><div class="padBoxLbl">RỘNG (cm)</div><div class="padDigits" id="padRong"></div></div>
+            </div>
+            <div class="padMsg" id="padMsg"></div>
+            <div class="padKeys" id="padKeys"></div>
+        </div>
+        <!-- CHỤP TỪNG LƯỢT (PA3, chỉ kiện nguyên) — chupLuot.js vẽ toàn bộ bên trong -->
+        <div class="card" id="chupCard" style="display:none"></div>
+        <div class="card boardPanel" id="gridListCard">
             <div class="boardLeft">
                 <div id="boardList" class="list"></div>
             </div>
@@ -256,6 +282,7 @@
     </div>
 
     <script src="app.js"></script>
+    <script src="chupLuot.js"></script>
 </body>
 
 </html>

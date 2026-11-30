@@ -43,6 +43,16 @@ Xác thực bằng bảng `measure_devices` (`code`, `user_name`, `default_type`
 
 **Thử lại + hàng đợi (v25)**: lỗi mạng thì app cũ gửi 1 lần là mất, lý do chỉ hiện toast 4s (Zalo vẫn gửi ảnh được vì tự giữ tin gửi sau). Nay `pushMeasurementRow` giới hạn 10s/lần, lỗi mạng thử lại 3 lần; vẫn lỗi → `woodSyncQueue` (localStorage, 1 phiếu/session) tự gửi lại khi `online` / mở app / mỗi 60s, thanh đỏ `.syncQueueBar` dưới header để bấm gửi lại. Guard từ chối (`kind:"blocked"`) thì KHÔNG xếp hàng. Ảnh chia sẻ ghi rõ lý do (mất mạng / phiếu đã gán / lỗi hệ thống). Service worker KHÔNG chặn request Supabase và request không phải GET.
 
+## Cách đo "Bàn phím số" (v28, 30-11-2026)
+
+Màn Cấu hình có ô **Cách đo**: ⌨️ Bàn phím số (mặc định) | ▦ Lưới nút (cách cũ, giữ tạm cho thợ đang quen). Lựa chọn + kiểu xem nhớ theo máy (`woodInputMode`, `woodPadView` trong localStorage), không vào phiếu.
+- Gỗ thường gõ **4 số** `DDRR` (3021 = dài 30 dm, rộng 21 cm); gỗ Mỹ (`woodUS`) gõ **6 số** `DDdRRr` (225185 = 22,5 × 18,5). Đủ số là tấm **tự vào list**, không có nút Lưu. Đọc tiếng **chỉ 2 số**, ngắt nhịp giữa: 2523 → "hai lăm, hai ba" (`speakLines`, cùng giọng/tốc độ `speakNumber`; hàng đơn vị 5 đọc "lăm" — áp cả lưới nút, user chốt 30-11).
+- Số sai **không vào list**: dài 10–50, rộng 5–70; gỗ Mỹ dài chỉ lẻ ,0 ,3 ,5 ,7 · rộng chỉ lẻ ,0 ,5 (đúng các nút lưới gỗ Mỹ).
+- Khung xem 2 kiểu, có nút đổi: **Theo cột dài** (giống tờ "Lý lịch gỗ" thợ đang ghi giấy — mỗi cột một chiều dài) · **Theo lượt** (bấm tấm nào → hỏi bỏ tấm đó). Bỏ tấm **luôn qua hộp xác nhận**.
+- Thêm tấm đi chung hàm `addBoard()` với lưới nút ⇒ đối chiếu kiện gốc, lưu, đồng bộ y như cũ — sửa luồng thêm tấm thì sửa `addBoard`, đừng tách lại 2 đường.
+- **Cách đo thứ 3 "📸 Chụp lượt" (v29, 30-11-2026) — CHỈ KIỆN NGUYÊN** (`chupLuot.js`, nút chỉ hiện khi Kiện nguyên; DB có ràng buộc `bm_cho_duyet_chi_kien_nguyen`). Thợ ghi phấn (dài trên, rộng dưới, viết xuôi), chụp mỗi lượt → "Đọc tất cả" gọi hàm máy chủ `doc-so-tren-tam` (Gemini bản nhẹ trước, hỏng mới Claude; xác thực bằng mã băm thiết bị app đo đang hoạt động) → soát từng ảnh → gửi phiếu `status='chờ duyệt'`, `cach_do='chup'` → thủ kho duyệt ở GTH (Lò sấy › mẻ xếp › Đầu ra; RPC `rpc_duyet_phieu_do` / `rpc_tra_lai_phieu_do`). ⚠️ (1) Tải ảnh lên kho `do-go-anh-luot` XONG mới ghi dòng `phieu_do_anh_luot` — hàm dọn ảnh (2 tháng sau duyệt) chỉ thấy ảnh có dòng. (2) Chụp lại = ghi đè cùng đường dẫn + `?v=` (app không có quyền xoá ảnh). (3) Máy báo "chắc chắn" cả khi sai ⇒ soát MỌI tấm. (4) `boards` dựng lại từ các lượt (`chupDungBoards`) — đừng sửa `boards` trực tiếp ở chế độ này. (5) Không đổi sang/khỏi Chụp lượt khi kiện đang có tấm. Guard `pushMeasurementRow`: phiếu chụp lượt gửi lại được khi "chờ duyệt"/"trả lại", bị chặn khi thủ kho đã duyệt.
+- Lý do + số liệu: thợ xếp ít dùng công nghệ, ~90% list kiện mã mới đang đi qua sổ giấy rồi người khác gõ lại (soi DB 30-11-2026). Thử thật 30-11: Gemini bản nhẹ đúng 12/12 tấm ảnh 1600 px, ~3–5 s/ảnh, 0đ; ảnh nhỏ 700 px thì có tấm bị đảo dài/rộng.
+
 ## Đọc số khi chọn Dài/Rộng — đã thử giọng thu sẵn rồi BỎ (13-08-2026)
 
 `speakNumber()` dùng giọng của hệ điều hành (Web Speech), `rate 1.3`. **Tốc độ 1.3 là cố ý** —

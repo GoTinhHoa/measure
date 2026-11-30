@@ -899,3 +899,107 @@ input:focus {
     color: #1E5C38;
     font-weight: 700;
 }
+
+
+/* === BÀN PHÍM SỐ (PA2, 30-11-2026) === */
+.cachDoRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.cachDoSeg { display: inline-flex; border: 1px solid #E8DDD2; border-radius: 10px; overflow: hidden; }
+.cachDoSeg button, .padSeg button { background: #fff; color: #3D2010; border-radius: 0; padding: 9px 12px; font-size: 14px; font-weight: 500; }
+.cachDoSeg button.on, .padSeg button.on { background: #1C1209; color: #fff; font-weight: 700; }
+.padTop { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+.padSeg { display: inline-flex; border: 1px solid #E8DDD2; border-radius: 8px; overflow: hidden; }
+.padSeg button { padding: 6px 10px; font-size: 13px; }
+.padView { height: 190px; overflow: auto; border: 1px solid #EDE8E0; border-radius: 10px; padding: 6px; margin-bottom: 8px; background: #fff; position: relative; }
+.padEmpty { color: #9A8878; font-size: 14px; text-align: center; padding-top: 70px; }
+.padPaper { display: flex; min-width: max-content; font-variant-numeric: tabular-nums; }
+.padCol { width: 42px; border-right: 1px solid #F2C9B0; text-align: center; }
+.padCol .h { font-weight: 800; color: #F26522; border-bottom: 2px solid #F26522; padding: 2px 0; font-size: 16px; }
+.padCol .v { font-size: 15px; padding: 1px 0; border-bottom: 1px solid #F6E4D8; }
+.padCol .v.new { background: #F26522; color: #fff; font-weight: 800; border-radius: 4px; }
+.padCol .v.mm { color: #B45309; font-weight: 700; }
+.padCol.hot .h { background: #FFF1E9; }
+.padCol .c { font-size: 11px; color: #9A8878; padding-top: 2px; }
+.padLuot { display: flex; gap: 6px; align-items: center; padding: 5px 2px; border-bottom: 1px dashed #EDE8E0; flex-wrap: wrap; }
+.padLuot.cur { background: #FFFAF6; }
+.padLuot .n { font-size: 12px; color: #9A8878; width: 46px; flex: none; }
+.padChip { border: 1px solid #E8DDD2; border-radius: 6px; padding: 4px 8px; font-size: 15px; font-variant-numeric: tabular-nums; background: #fff; cursor: pointer; }
+.padChip.new { border-color: #F26522; background: #FFF1E9; font-weight: 800; }
+.padChip.mm { border-color: #F59E0B; color: #B45309; }
+.padDisp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.padBox { border: 2px solid #EDE8E0; border-radius: 12px; padding: 6px 8px; text-align: center; }
+.padBoxLbl { font-size: 12px; color: #9A8878; font-weight: 600; }
+.padDigits { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 2px; min-height: 40px; font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.padDigits span { width: 26px; border-bottom: 3px solid #EDE8E0; line-height: 1.1; }
+.padDigits span.f { border-color: #1C1209; }
+.padDigits i { font-style: normal; color: #9A8878; font-size: 24px; }
+.padBox.act { border-color: #F26522; background: #FFF8F3; }
+.padBox.ok { border-color: #16A34A; background: #DCFCE7; }
+.padBox.err { border-color: #DC2626; background: #FEE2E2; }
+.padMsg { min-height: 22px; font-size: 14px; text-align: center; margin-bottom: 6px; color: #6B5B4E; }
+.padMsg.ok { color: #15803D; font-weight: 700; }
+.padMsg.err { color: #DC2626; font-weight: 700; }
+.padKeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.padKeys button { height: 60px; font-size: 28px; font-weight: 700; background: #fff; color: #1C1209; border: 1.5px solid #EDE8E0; border-radius: 12px; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.padKeys button:active { background: #FDF5EE; }
+.padKeys button.fn { font-size: 15px; background: #F5F0E8; color: #3D2010; }
+
+/* === CHỤP TỪNG LƯỢT (PA3, 30-11-2026 — chupLuot.js) === */
+.chTabs { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #E8DDD2; border-radius: 10px; overflow: hidden; margin-bottom: 10px; }
+.chTabs button { background: #fff; color: #3D2010; border-radius: 0; padding: 9px 4px; font-size: 14px; font-weight: 600; }
+.chTabs button.on { background: #1C1209; color: #fff; }
+.chBang { border-radius: 10px; padding: 9px 12px; font-size: 14px; margin-bottom: 10px; line-height: 1.45; }
+.chBang.err { background: #FEE2E2; color: #991B1B; }
+.chBang.wn { background: #FEF3C7; color: #92400E; }
+.chBang.ok { background: #DCFCE7; color: #166534; }
+.chTip { background: #1C1209; color: #fff; border-radius: 10px; padding: 9px 12px; font-size: 14px; line-height: 1.45; margin-bottom: 10px; }
+.chShutter { display: block; text-align: center; background: #F26522; color: #fff; border-radius: 14px; padding: 22px 10px; font-size: 20px; font-weight: 800; cursor: pointer; margin-bottom: 10px; }
+.chShutter:active { opacity: .85; }
+.chDem { font-size: 14px; color: #6B5B4E; margin: 4px 2px; }
+.chThumbs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; }
+.chTh { position: relative; flex: none; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; border: 2px solid #EDE8E0; background: #F5F0E8; cursor: pointer; }
+.chTh img { width: 100%; height: 100%; object-fit: cover; }
+.chTh b { position: absolute; left: 0; bottom: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; padding: 1px 5px; border-top-right-radius: 6px; }
+.chTh i { position: absolute; right: 2px; top: 2px; font-style: normal; font-size: 12px; background: #fff; border-radius: 50%; width: 18px; height: 18px; text-align: center; line-height: 18px; font-weight: 800; }
+.chTh.ok { border-color: #16A34A; } .chTh.err { border-color: #DC2626; } .chTh.cur { border-color: #F26522; box-shadow: 0 0 0 2px #F26522; }
+.chBig { display: block; width: 100%; text-align: center; margin-top: 8px; padding: 14px; font-size: 17px; font-weight: 700; border-radius: 12px; cursor: pointer; }
+.chBig.acc { background: #F26522; color: #fff; } .chBig.pri { background: #1C1209; color: #fff; }
+.chBig.dg { background: #DC2626; color: #fff; } .chBig.sec { background: #fff; color: #3D2010; border: 1px solid #E8DDD2; }
+.chBig[disabled] { opacity: .45; }
+.chProg { font-size: 13px; color: #6B5B4E; margin-top: 8px; }
+.chProg .bar { height: 10px; background: #F5F0E8; border-radius: 5px; overflow: hidden; margin-bottom: 4px; }
+.chProg .bar div { height: 100%; background: #F26522; transition: width .3s; }
+.chMut { font-size: 13px; color: #9A8878; text-align: center; margin: 8px 0 0; }
+.chLoi { background: #FEE2E2; color: #991B1B; border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 8px 0; }
+.chPhoto { position: relative; width: 72%; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #222; cursor: zoom-in; }
+.chPhoto.nho { width: 56%; }
+.chPhoto img { width: 100%; display: block; }
+.chMk { position: absolute; left: 6px; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; background: #F26522; color: #fff; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.chMk.sel { background: #1C1209; width: 30px; height: 30px; }
+.chTg { position: absolute; right: 4px; transform: translateY(-50%); background: rgba(0,0,0,.72); color: #fff; font-weight: 800; font-size: 14px; border-radius: 6px; padding: 2px 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chTg.sel { background: #F26522; } .chTg.sua { background: #16A34A; } .chTg.err { background: #DC2626; }
+.chNav { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; gap: 6px; }
+.chNav button { background: #fff; color: #1C1209; border: 1px solid #E8DDD2; padding: 8px 16px; font-size: 18px; }
+.chNav span { font-weight: 700; color: #3D2010; font-size: 14px; text-align: center; }
+.chTam { display: grid; grid-template-columns: 30px 1fr 1fr 40px; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px dashed #EDE8E0; }
+.chTam .n { width: 26px; height: 26px; border-radius: 50%; background: #F26522; color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.chTam .o { position: relative; border: 2px solid #EDE8E0; border-radius: 8px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; cursor: pointer; }
+.chTam .o small { position: absolute; left: 6px; top: 2px; font-size: 10px; color: #9A8878; font-weight: 500; }
+.chTam .o.sel { border-color: #F26522; background: #FFF8F3; } .chTam .o.sua { border-color: #16A34A; background: #DCFCE7; } .chTam .o.err { border-color: #DC2626; background: #FEE2E2; }
+.chTam .x { height: 44px; padding: 0; background: #fff; color: #3D2010; border: 1px solid #E8DDD2; font-size: 16px; }
+.chDs.nho .chTam .o { height: 38px; font-size: 20px; } .chDs.nho .chTam .x { height: 38px; }
+.chMini { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 8px; }
+.chMini button { height: 48px; padding: 0; font-size: 22px; font-weight: 700; background: #fff; color: #1C1209; border: 1.5px solid #EDE8E0; border-radius: 10px; }
+.chMini button.fn { font-size: 13px; background: #F5F0E8; color: #3D2010; }
+.chHai { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 10px; }
+.chHai button { padding: 14px 6px; font-size: 15px; background: #fff; color: #3D2010; border: 1px solid #E8DDD2; }
+.chHai button.ok { background: #16A34A; color: #fff; border-color: #16A34A; }
+.chKv { display: flex; justify-content: space-between; font-size: 15px; padding: 5px 2px; border-bottom: 1px dashed #EDE8E0; }
+.chMenu { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 9000; }
+.chMenu .in { background: #fff; border-radius: 14px; padding: 14px; width: 88%; max-width: 380px; }
+.chMenu .tt { font-weight: 800; font-size: 16px; margin-bottom: 8px; color: #1C1209; }
+.chMenu img { width: 100%; max-height: 40vh; object-fit: contain; border-radius: 8px; background: #222; }
+.chZoom { position: fixed; inset: 0; background: #000; z-index: 9500; overflow: auto; }
+.chZoom > button { position: sticky; top: 8px; left: 8px; margin: 8px; z-index: 2; background: #fff; color: #1C1209; padding: 8px 14px; }
+.chZoom .w { position: relative; }
+.chZoom img { width: 100%; display: block; }
+.chTam .o.sel { border-color: #F26522; background: #FFF8F3; } /* đang chọn luôn thắng "đã sửa" */

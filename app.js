@@ -45,11 +45,13 @@ function addNewTurn() {
         .forEach(x => x.classList.remove("selected"))
     widthGrid.classList.add("disabled")
     updateTurnSelect()
+    renderPadView()
     showToast("Chuyển sang lượt " + currentTurn, "success")
 }
 
 function onTurnSelect() {
     activeTurn = parseInt(document.getElementById("turnSelect").value)
+    renderPadView()
     showToast("Nhập vào lượt " + activeTurn, "success")
 }
 
@@ -79,9 +81,10 @@ function showToast(msg, type = "success", ms = 2500) {
 }
 
 /* CONFIRM MODAL */
-function showConfirm(title, desc, onConfirm) {
+function showConfirm(title, desc, onConfirm, confirmLabel) {
     document.getElementById("modalTitle").innerText = title
     document.getElementById("modalDesc").innerText = desc
+    document.getElementById("modalConfirmBtn").innerText = confirmLabel || "Xác nhận"
     document.getElementById("modalConfirmBtn").onclick = function () {
         closeConfirm()
         onConfirm()
@@ -106,6 +109,7 @@ function showConfirmWithInput(title, desc, placeholder, expectedValue, onConfirm
     inp.value = ""
     inp.placeholder = placeholder
     err.style.display = "none"
+    document.getElementById("modalConfirmBtn").innerText = "Xác nhận" // hộp "Bỏ tấm" dùng chung nút này
     document.getElementById("modalConfirmBtn").onclick = function () {
         if (inp.value.trim().toLowerCase() !== expectedValue.toLowerCase()) {
             err.style.display = "block"
@@ -564,7 +568,9 @@ function buildSyncRow() {
         measurement_type: currentMeasurementType,
         bundle_check: document.getElementById("bundleStatus").value || "-",
         mismatch_count: getMismatchCount(),
-        status: "chờ gán",
+        // PA3 (chụp lượt, chỉ kiện nguyên) phải qua thủ kho duyệt — DB cũng chặn "chờ duyệt" cho soạn lẻ
+        status: laChupLuot() ? "chờ duyệt" : "chờ gán",
+        cach_do: laChupLuot() ? "chup" : inputMode === "grid" ? "luoi" : "phim",
         deleted: false
     }
 }
@@ -595,7 +601,14 @@ async function pushMeasurementRow(row) {
         // được đề nghị tách (tách = phiếu trùng → nguy cơ bán 2 lần); CÓ sửa → splittable (splitToNewSession)
         if (existing) {
             let unchanged = sameBoards(existing.boards, row.boards)
-            if (existing.status !== "chờ gán") {
+            if (row.status === "chờ duyệt") {
+                if (existing.status === "chờ gán" || existing.status === "đã gán") {
+                    return { ok: false, kind: "blocked", assigned: true, unchanged, splittable: false, short: "thủ kho đã duyệt", reason: unchanged ? "Thủ kho đã duyệt phiếu này" : "Thủ kho đã duyệt phiếu này — muốn sửa thì báo thủ kho xoá phiếu cũ trước" }
+                }
+                // "chờ duyệt" / "trả lại" → gửi lại bình thường (sửa xong theo lý do trả lại)
+            } else if (existing.status === "chờ duyệt" || existing.status === "trả lại") {
+                return { ok: false, kind: "blocked", unchanged, splittable: false, short: "phiếu chụp lượt", reason: "Phiếu này là phiếu chụp lượt — gửi bằng nút Gửi thủ kho duyệt" }
+            } else if (existing.status !== "chờ gán") {
                 return { ok: false, kind: "blocked", assigned: true, unchanged, splittable: !unchanged, short: "phiếu đã gán đơn", reason: "Phiếu này đã nằm trong đơn hàng, không sửa được nữa" }
             }
             if (existing.deleted && existing.order_id) {
@@ -622,6 +635,10 @@ async function pushMeasurementRow(row) {
 async function syncToSystem() {
     if (!currentUser) return { ok: false, kind: "blocked", short: "chưa đăng nhập", reason: "Chưa đăng nhập (thiếu tên người đo)" }
     if (!currentSessionId || boards.length === 0) return { ok: false, kind: "blocked", short: "chưa có dữ liệu", reason: "Chưa có dữ liệu để đồng bộ" }
+    if (laChupLuot() && typeof chupLyDoChuaGui === "function") {
+        let lyDo = chupLyDoChuaGui()
+        if (lyDo) return { ok: false, kind: "blocked", short: "chưa soát xong", reason: lyDo }
+    }
     let row = buildSyncRow()
     let res
     for (let i = 0; ; i++) {
@@ -800,6 +817,7 @@ function updateMeasurementTypeUI() {
         bs.style.display = isWhole ? "none" : ""
         if (isWhole) bs.value = "-"
     }
+    renderInputModeSetup()
 }
 function onMeasureTypeToggle() {
     let chk = document.getElementById("measureTypeCheck")
@@ -1215,12 +1233,30 @@ function go(screen) {
         s.classList.remove("active")
     })
     document.getElementById(screen).classList.add("active")
+    if (screen === "measure") applyInputModeUI()
 }
 
 /* SPEAK */
 function speakNumber(n) {
     if (!window.speechSynthesis) return
     speechSynthesis.cancel()
+    let utter = new SpeechSynthesisUtterance(numberToVi(n))
+    utter.lang = "vi-VN"
+    utter.rate = 1.3 // cố ý nhanh — xem CLAUDE.md, đừng chỉnh chậm lại
+    speechSynthesis.speak(utter)
+}
+/* Đọc nhiều câu nối nhau (bàn phím số: "Dài …" rồi "Rộng …") — cùng giọng, cùng tốc độ với speakNumber */
+function speakLines(lines) {
+    if (!window.speechSynthesis) return
+    speechSynthesis.cancel()
+    lines.forEach(t => {
+        let u = new SpeechSynthesisUtterance(t)
+        u.lang = "vi-VN"
+        u.rate = 1.3
+        speechSynthesis.speak(u)
+    })
+}
+function numberToVi(n) {
     const digits = [
         "không", "một", "hai", "ba", "bốn",
         "năm", "sáu", "bảy", "tám", "chín"
@@ -1229,13 +1265,13 @@ function speakNumber(n) {
         if (num < 10) return digits[num]
         if (num == 10) return "mười"
         if (num < 20) {
-            return "mười " + digits[num % 10]
+            return "mười " + (num % 10 === 5 ? "lăm" : digits[num % 10]) // 15 = "mười lăm"
         }
         let tens = Math.floor(num / 10)
         let unit = num % 10
         if (unit == 0) return digits[tens] + " mươi"
         if (unit == 1) return digits[tens] + " mốt"
-        return digits[tens] + " " + digits[unit]
+        return digits[tens] + " " + (unit === 5 ? "lăm" : digits[unit]) // 25 = "hai lăm" (user chốt 30-11)
     }
     let text = ""
     let s = n.toString()
@@ -1246,10 +1282,7 @@ function speakNumber(n) {
     } else {
         text = readInt(parseInt(s))
     }
-    let utter = new SpeechSynthesisUtterance(text)
-    utter.lang = "vi-VN"
-    utter.rate = 1.3
-    speechSynthesis.speak(utter)
+    return text
 }
 
 /* GRID */
@@ -1504,29 +1537,232 @@ function createButtons() {
         b.onclick = () => {
             if (selectedLength == null) return
             speakNumber(v)
-            let mismatch = checkBoardAgainstBag(selectedLength, v)
-            let newBoard = { l: selectedLength, w: v, turn: activeTurn }
-            if (mismatch) newBoard.mismatch = mismatch
-            boards.push(newBoard)
-            checkEditOnLockedSession()
-            if (mismatch) {
-                let reason = mismatch === "not_in_original"
-                    ? "không có trong kiện gốc"
-                    : "đã bán hết"
-                showToast("⚠ " + selectedLength + " × " + v + " " + reason, "warning")
-                if (navigator.vibrate) navigator.vibrate(80)
-            }
+            let l = selectedLength
             selectedLength = null
             document.querySelectorAll("#lengthGrid button")
                 .forEach(x => x.classList.remove("selected"))
             widthGrid.classList.add("disabled")
-            updateSummary()
-            renderList(true)
-            saveState()
+            addBoard(l, v)
         }
         widthGrid.appendChild(b)
     })
 }
+
+/* THÊM 1 TẤM — dùng chung cho lưới nút + bàn phím số (cùng đối chiếu gốc, cùng lưu) */
+function addBoard(l, w) {
+    let mismatch = checkBoardAgainstBag(l, w)
+    let newBoard = { l: l, w: w, turn: activeTurn }
+    if (mismatch) newBoard.mismatch = mismatch
+    boards.push(newBoard)
+    checkEditOnLockedSession()
+    if (mismatch) {
+        let reason = mismatch === "not_in_original"
+            ? "không có trong kiện gốc"
+            : "đã bán hết"
+        showToast("⚠ " + l + " × " + w + " " + reason, "warning")
+        if (navigator.vibrate) navigator.vibrate(80)
+    }
+    updateSummary()
+    renderList(true)
+    saveState()
+    return newBoard
+}
+
+/* ═══════════ BÀN PHÍM SỐ (PA2, chốt 30-11-2026) ═══════════
+   Gỗ thường gõ 4 số "DDRR" (3021 = dài 30 dm, rộng 21 cm); gỗ Mỹ 6 số "DDdRRr" (225185 = 22,5 × 18,5).
+   Đủ số là tấm TỰ vào list (không nút Lưu), đọc "Dài …" rồi "Rộng …". Số sai không vào list.
+   Bỏ tấm luôn qua hộp xác nhận. Lựa chọn cách đo + kiểu xem nhớ theo máy (localStorage). */
+const INPUT_MODE_KEY = "woodInputMode"
+const PAD_VIEW_KEY = "woodPadView"
+let inputMode = (() => { try { return localStorage.getItem(INPUT_MODE_KEY) || "pad" } catch { return "pad" } })()
+let padView = (() => { try { return localStorage.getItem(PAD_VIEW_KEY) || "cot" } catch { return "cot" } })()
+let padBuf = ""
+let padTimer = null
+let padLastIndex = -1
+
+function setInputMode(m) {
+    if (m === "chup" && currentMeasurementType !== "whole_bundle") { showToast("Chụp lượt chỉ dùng cho Kiện nguyên", "warning"); return }
+    if (m !== inputMode && (m === "chup" || inputMode === "chup") && boards.length > 0) {
+        showToast("Kiện đang có " + boards.length + " tấm — bấm \"Kiện mới\" rồi mới đổi sang/khỏi Chụp lượt", "warning", 4000)
+        return
+    }
+    inputMode = m
+    try { localStorage.setItem(INPUT_MODE_KEY, m) } catch {}
+    renderInputModeSetup()
+}
+/* PA3 chỉ cho kiện nguyên (user chốt 30-11-2026) */
+function laChupLuot() { return inputMode === "chup" && currentMeasurementType === "whole_bundle" }
+function renderInputModeSetup() {
+    let isWhole = currentMeasurementType === "whole_bundle"
+    // Soạn lẻ mà máy còn nhớ "Chụp lượt" → về bàn phím số (không lưu, đổi lại Kiện nguyên là chụp tiếp)
+    let hien = inputMode === "chup" && !isWhole ? "pad" : inputMode
+    let a = document.getElementById("cachDoPad"), b = document.getElementById("cachDoGrid"), c = document.getElementById("cachDoChup")
+    if (a) a.classList.toggle("on", hien === "pad")
+    if (b) b.classList.toggle("on", hien === "grid")
+    if (c) { c.style.display = isWhole ? "" : "none"; c.classList.toggle("on", hien === "chup") }
+    let gr = document.getElementById("gridCountRow")
+    if (gr) gr.style.display = hien === "grid" ? "" : "none"
+}
+function applyInputModeUI() {
+    let chup = laChupLuot()
+    let pad = !chup && inputMode !== "grid"
+    ;["gridLenCard", "gridWidCard", "gridListCard"].forEach(id => {
+        let el = document.getElementById(id)
+        if (el) el.style.display = pad || chup ? "none" : ""
+    })
+    let pc = document.getElementById("padCard")
+    if (pc) pc.style.display = pad ? "" : "none"
+    let cc = document.getElementById("chupCard")
+    if (cc) cc.style.display = chup ? "" : "none"
+    // Chụp lượt: lượt do mỗi ảnh quyết định → ẩn ô chọn lượt + nút "+ Lượt"
+    let ts = document.getElementById("turnSelect")
+    if (ts && ts.parentElement) ts.parentElement.style.display = chup ? "none" : "flex"
+    if (pad) { padBuf = ""; buildPadKeys(); renderPad(); renderPadView() }
+    if (chup && typeof chupVao === "function") chupVao()
+}
+function setPadView(v) {
+    padView = v
+    try { localStorage.setItem(PAD_VIEW_KEY, v) } catch {}
+    renderPadView()
+}
+function padDigitsPer() { return woodUS ? 3 : 2 }
+
+function buildPadKeys() {
+    let el = document.getElementById("padKeys")
+    if (!el || el.childElementCount) return
+    ;["1", "2", "3", "4", "5", "6", "7", "8", "9", "undo", "0", "del"].forEach(k => {
+        let b = document.createElement("button")
+        b.type = "button"
+        b.innerText = k === "del" ? "⌫" : k === "undo" ? "↶ Bỏ tấm" : k
+        if (k.length > 1) b.className = "fn"
+        b.onclick = () => onPadKey(k)
+        el.appendChild(b)
+    })
+}
+function padMsg(text, cls) {
+    let m = document.getElementById("padMsg")
+    if (!m) return
+    m.innerText = text
+    m.className = "padMsg" + (cls ? " " + cls : "")
+}
+function padFmt(v) { return String(v).replace(".", ",") }
+function renderPad(state) {
+    let n = padDigitsPer()
+    function draw(id, s) {
+        let h = ""
+        for (let i = 0; i < n; i++) {
+            if (woodUS && i === n - 1) h += "<i>,</i>"
+            h += "<span class='" + (s[i] ? "f" : "") + "'>" + (s[i] || "") + "</span>"
+        }
+        document.getElementById(id).innerHTML = h
+    }
+    draw("padDai", padBuf.slice(0, n))
+    draw("padRong", padBuf.slice(n))
+    let bD = document.getElementById("padBoxDai"), bR = document.getElementById("padBoxRong")
+    bD.className = "padBox" + (state ? " " + state : padBuf.length < n ? " act" : "")
+    bR.className = "padBox" + (state ? " " + state : padBuf.length >= n ? " act" : "")
+    if (!state) {
+        if (!padBuf) padMsg(woodUS ? "Gõ 6 số: 3 số dài + 3 số rộng" : "Gõ 4 số: 2 số dài + 2 số rộng")
+        else padMsg(padBuf.length < n ? "Đang gõ dài…" : "Đang gõ rộng…")
+    }
+}
+function parsePad(s) {
+    if (woodUS) return { l: parseFloat(s.slice(0, 2) + "." + s[2]), w: parseFloat(s.slice(3, 5) + "." + s[5]), dl: s[2], dw: s[5] }
+    return { l: parseInt(s.slice(0, 2), 10), w: parseInt(s.slice(2, 4), 10) }
+}
+function checkPad(x) {
+    if (x.l < 10 || x.l > 50) return "Dài " + padFmt(x.l) + " dm ngoài khoảng 10–50"
+    if (x.w < 5 || x.w > 70) return "Rộng " + padFmt(x.w) + " cm ngoài khoảng 5–70"
+    if (woodUS && "0357".indexOf(x.dl) < 0) return "Dài gỗ Mỹ chỉ lẻ ,0 ,3 ,5 ,7"
+    if (woodUS && "05".indexOf(x.dw) < 0) return "Rộng gỗ Mỹ chỉ lẻ ,0 ,5"
+    return ""
+}
+function onPadKey(k) {
+    if (padTimer) { clearTimeout(padTimer); padTimer = null }
+    let need = padDigitsPer() * 2
+    if (k === "del") { padBuf = padBuf.slice(0, -1); renderPad(); return }
+    if (k === "undo") {
+        if (padBuf) { padBuf = ""; renderPad(); return }
+        if (boards.length) confirmRemoveBoard(boards.length - 1, "Bỏ tấm vừa nhập?")
+        return
+    }
+    if (padBuf.length >= need) padBuf = ""
+    padBuf += k
+    if (padBuf.length < need) { renderPad(); return }
+    let x = parsePad(padBuf)
+    let err = checkPad(x)
+    if (err) {
+        renderPad("err")
+        padMsg("✕ " + err + " — gõ lại", "err")
+        speakLines(["Sai, gõ lại"])
+        if (navigator.vibrate) navigator.vibrate([80, 60, 80])
+        padTimer = setTimeout(() => { padBuf = ""; renderPad() }, 1200)
+        return
+    }
+    renderPad("ok")
+    padMsg("✓ Dài " + padFmt(x.l) + " · Rộng " + padFmt(x.w), "ok")
+    speakLines([numberToVi(x.l), numberToVi(x.w)]) // chỉ đọc số: 2523 → "hai lăm" · "hai ba" (user chốt 30-11)
+    addBoard(x.l, x.w)
+    padTimer = setTimeout(() => { padBuf = ""; renderPad() }, 700)
+}
+function confirmRemoveBoard(i, title) {
+    let b = boards[i]
+    if (!b) return
+    speakLines(["Bỏ tấm " + numberToVi(b.l) + ", " + numberToVi(b.w) + "?"])
+    showConfirm(title || ("Bỏ tấm " + padFmt(b.l) + " × " + padFmt(b.w) + "?"),
+        padFmt(b.l) + " × " + padFmt(b.w) + " · lượt " + b.turn,
+        () => { deleteBoard(i); speakLines(["Đã bỏ"]) }, "Bỏ tấm")
+}
+/* Khung xem trên bàn phím: theo cột dài (giống tờ Lý lịch gỗ) hoặc theo lượt */
+function renderPadView(highlightNew) {
+    let el = document.getElementById("padView")
+    if (!el || inputMode !== "pad") return
+    let a = document.getElementById("padViewCot"), b = document.getElementById("padViewLuot")
+    if (a) a.classList.toggle("on", padView === "cot")
+    if (b) b.classList.toggle("on", padView === "luot")
+    padLastIndex = highlightNew ? boards.length - 1 : -1
+    if (!boards.length) { el.innerHTML = "<div class='padEmpty'>Chưa có tấm nào</div>"; return }
+    if (padView === "luot") {
+        let h = ""
+        let maxT = Math.max(currentTurn, ...boards.map(x => x.turn))
+        for (let t = maxT; t >= 1; t--) {
+            let items = []
+            boards.forEach((x, i) => { if (x.turn === t) items.push(i) })
+            if (!items.length && t !== activeTurn) continue
+            h += "<div class='padLuot" + (t === activeTurn ? " cur" : "") + "'><span class='n'>Lượt " + t + "</span>" +
+                (items.length ? items.map(i => "<span class='padChip" + (i === padLastIndex ? " new" : "") + (boards[i].mismatch ? " mm" : "") +
+                    "' onclick='confirmRemoveBoard(" + i + ")'>" + padFmt(boards[i].l) + "×" + padFmt(boards[i].w) + "</span>").join("")
+                    : "<span style='color:#9A8878;font-size:13px'>chưa có tấm</span>") + "</div>"
+        }
+        el.innerHTML = h
+        el.scrollTop = 0
+        return
+    }
+    let order = [], cols = {}
+    boards.forEach((x, i) => { if (!cols[x.l]) { cols[x.l] = []; order.push(x.l) } cols[x.l].push(i) })
+    let hot = padLastIndex >= 0 ? boards[padLastIndex].l : null
+    el.innerHTML = "<div class='padPaper'>" + order.map(l =>
+        "<div class='padCol" + (l === hot ? " hot" : "") + "'><div class='h'>" + padFmt(l) + "</div>" +
+        cols[l].map(i => "<div class='v" + (i === padLastIndex ? " new" : "") + (boards[i].mismatch ? " mm" : "") + "'>" + padFmt(boards[i].w) + "</div>").join("") +
+        "<div class='c'>" + cols[l].length + " t</div></div>").join("") + "</div>"
+    if (hot !== null) {
+        /* cuộn sau khi trình duyệt dựng xong khung — cuộn ngay lúc vẽ có khi chưa ăn */
+        requestAnimationFrame(() => {
+            let c = el.querySelector(".padCol.hot")
+            if (c) el.scrollLeft = c.offsetLeft - el.clientWidth / 2 + c.offsetWidth / 2
+        })
+    }
+}
+/* Máy tính: gõ phím số cũng được (tiện thử) */
+document.addEventListener("keydown", e => {
+    if (inputMode !== "pad") return
+    if (!document.getElementById("measure").classList.contains("active")) return
+    if (document.getElementById("confirmModal").classList.contains("open")) return
+    let tag = (e.target && e.target.tagName) || ""
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return
+    if (/^[0-9]$/.test(e.key)) { onPadKey(e.key); e.preventDefault() }
+    else if (e.key === "Backspace") { onPadKey("del"); e.preventDefault() }
+})
 
 /* SUMMARY */
 function updateSummary() {
@@ -1538,7 +1774,7 @@ function updateSummary() {
 function renderList(highlightNew) {
     boardList.innerHTML = ""
     document.getElementById("turnSummary").innerHTML = ""
-    if (boards.length === 0) return
+    if (boards.length === 0) { renderPadView(); return }
     let lastIndex = highlightNew ? boards.length - 1 : -1
     let groups = {}
     boards.forEach(b => {
@@ -1566,6 +1802,7 @@ function renderList(highlightNew) {
     })
     renderTurnSummary(groups)
     updateTurnSelect()
+    renderPadView(highlightNew)
 }
 function renderTurnSummary(groups) {
     let el = document.getElementById("turnSummary")
@@ -1902,6 +2139,7 @@ window.addEventListener("load", async function () {
         }
     })
     loadState()
+    renderInputModeSetup()
     rebuild()
     updateSummary()
     renderList()
