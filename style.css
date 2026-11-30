@@ -1003,3 +1003,13 @@ input:focus {
 .chZoom .w { position: relative; }
 .chZoom img { width: 100%; display: block; }
 .chTam .o.sel { border-color: #F26522; background: #FFF8F3; } /* đang chọn luôn thắng "đã sửa" */
+
+/* Soạn lẻ · bàn phím số: tấm không có trong kiện gốc — đỏ đậm (user chốt 30-11-2026) */
+.padBox.warn { border-color: #B91C1C; background: #DC2626; color: #fff; }
+.padBox.warn .padBoxLbl { color: #FEE2E2; }
+.padBox.warn .padDigits span { border-color: #fff; }
+.padCol .v.mm { background: #DC2626; color: #fff; font-weight: 800; border-radius: 4px; }
+.padCol .v.mm.new { outline: 2px solid #1C1209; }
+.padChip.mm { background: #DC2626; border-color: #B91C1C; color: #fff; font-weight: 800; }
+.padChip.mm.new { outline: 2px solid #1C1209; }
+.padCanh { position: fixed; top: 0; left: 0; right: 0; z-index: 99998; display: none; align-items: center; justify-content: center; padding: 0 12px; background: #B91C1C; color: #fff; font-size: 16px; font-weight: 800; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.3); pointer-events: none; }

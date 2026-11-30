@@ -81,16 +81,33 @@ async function chupDonAnhCu() {
     } catch {}
 }
 
-/* ── Nén ảnh: cạnh dài ≤ 1600 px, JPEG 0,82 (ảnh điện thoại 4–8 MB → vài trăm KB) ── */
-async function chupNen(file) {
+/* ── Nén ảnh: cạnh dài ≤ 1600 px, JPEG 0,82 (ảnh điện thoại 4–8 MB → vài trăm KB) ──
+   ⚠️ Ảnh chụp DỌC được điện thoại lưu thành ảnh NGANG + cờ xoay (EXIF Orientation). Phải vẽ qua thẻ
+   <img> — trình duyệt hiện đại tự xoay theo cờ cả naturalWidth/Height lẫn drawImage. createImageBitmap
+   trên Safari iPhone BỎ QUA cờ xoay ⇒ ảnh lưu ra nằm ngang, máy đọc + chấm số lệch hết (user báo
+   30-11-2026). Ảnh nén ra không còn cờ xoay: điểm ảnh đã đúng chiều, máy đọc nhận đúng ảnh thợ thấy. */
+async function chupVeLenCanvas(nguon, w, h, xoay90) {
+    let k = Math.min(1, 1600 / Math.max(w, h))
+    let cw = Math.round(w * k), ch = Math.round(h * k)
+    let cv = document.createElement("canvas")
+    cv.width = xoay90 ? ch : cw; cv.height = xoay90 ? cw : ch
+    let g = cv.getContext("2d")
+    if (xoay90) { g.translate(cv.width, 0); g.rotate(Math.PI / 2) }
+    g.drawImage(nguon, 0, 0, cw, ch)
+    return await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.82))
+}
+async function chupNen(file, xoay90) {
+    let url = URL.createObjectURL(file)
     try {
-        let bmp = await createImageBitmap(file)
-        let k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height))
-        let cv = document.createElement("canvas")
-        cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k)
-        cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height)
-        let blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.82))
-        return blob || file
+        let img = new Image()
+        img.src = url
+        await img.decode()
+        let blob = await chupVeLenCanvas(img, img.naturalWidth, img.naturalHeight, xoay90)
+        if (blob) return blob
+    } catch {} finally { URL.revokeObjectURL(url) }
+    try {
+        let bmp = await createImageBitmap(file, { imageOrientation: "from-image" })
+        return (await chupVeLenCanvas(bmp, bmp.width, bmp.height, xoay90)) || file
     } catch { return file }
 }
 
@@ -238,10 +255,12 @@ function chupMenuLuot(i) {
         ((chupAnhLocal[t.turn] || t.url) ? "<img src='" + (chupAnhLocal[t.turn] || t.url) + "'>" : "") +
         (t.loi ? "<div class='chLoi'>" + chupEsc(t.loi) + "</div>" : "") +
         "<label class='chBig acc'><input type='file' accept='image/*' capture='environment' style='display:none'>📷 Chụp lại lượt này</label>" +
+        "<button type='button' class='chBig sec'>⟳ Xoay ảnh 90° (ảnh bị nằm ngang)</button>" +
         "<button type='button' class='chBig dg'>🗑 Xoá lượt này</button><button type='button' class='chBig sec'>Đóng</button></div>"
     el.appendChild(o)
     let [inp] = o.querySelectorAll("input")
-    let [btXoa, btDong] = o.querySelectorAll("button")
+    let [btXoay, btXoa, btDong] = o.querySelectorAll("button")
+    btXoay.onclick = async () => { o.remove(); await chupXoayLuot(t.turn) }
     inp.onchange = () => { chupNhanAnh(inp, t.turn); o.remove() }
     btDong.onclick = () => o.remove()
     btXoa.onclick = () => {
@@ -253,6 +272,22 @@ function chupMenuLuot(i) {
             chupDungBoards(); chupVe()
         }, "Xoá lượt")
     }
+}
+
+/* Xoay ảnh lượt 90° theo chiều kim đồng hồ — máy nào vẫn lưu lệch thì thợ tự xoay; xoay xong phải đọc lại
+   (số đã đọc + chấm vị trí tính trên ảnh cũ). Ghi đè cùng đường dẫn khi tải lên, mã ?v= mới. */
+async function chupXoayLuot(turn) {
+    let blob = await chupAnhDoc(chupSid + "_" + turn)
+    if (!blob) { showToast("Mất ảnh trong máy — chụp lại lượt này", "error"); return }
+    let moi = await chupNen(new File([blob], "luot.jpg", { type: "image/jpeg" }), true)
+    await chupAnhGhi(chupSid + "_" + turn, moi)
+    if (chupAnhLocal[turn]) try { URL.revokeObjectURL(chupAnhLocal[turn]) } catch {}
+    chupAnhLocal[turn] = URL.createObjectURL(moi)
+    let t = chupTurns.find(x => x.turn === turn)
+    if (t) { t.trangThai = "chua_doc"; t.loi = ""; t.may = []; t.tam = []; t.soat = false; t.url = ""; t.v = Date.now() }
+    chupView = "chup"
+    chupDungBoards(); chupVe()
+    showToast("Đã xoay lượt " + turn + " — bấm Đọc tất cả để đọc lại", "success", 3000)
 }
 
 /* ── Đọc tất cả: tải ảnh lên kho → ghi dòng ảnh lượt → gọi hàm đọc ── */

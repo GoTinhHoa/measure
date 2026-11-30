@@ -1559,8 +1559,13 @@ function addBoard(l, w) {
         let reason = mismatch === "not_in_original"
             ? "không có trong kiện gốc"
             : "đã bán hết"
-        showToast("⚠ " + l + " × " + w + " " + reason, "warning")
-        if (navigator.vibrate) navigator.vibrate(80)
+        if (inputMode === "pad") {
+            padCanhBao("⚠ " + padFmt(l) + " × " + padFmt(w) + " " + reason)
+            if (navigator.vibrate) navigator.vibrate([120, 80, 120])
+        } else {
+            showToast("⚠ " + l + " × " + w + " " + reason, "warning")
+            if (navigator.vibrate) navigator.vibrate(80)
+        }
     }
     updateSummary()
     renderList(true)
@@ -1699,11 +1704,36 @@ function onPadKey(k) {
         padTimer = setTimeout(() => { padBuf = ""; renderPad() }, 1200)
         return
     }
-    renderPad("ok")
-    padMsg("✓ Dài " + padFmt(x.l) + " · Rộng " + padFmt(x.w), "ok")
     speakLines([numberToVi(x.l), numberToVi(x.w)]) // chỉ đọc số: 2523 → "hai lăm" · "hai ba" (user chốt 30-11)
-    addBoard(x.l, x.w)
+    let nb = addBoard(x.l, x.w)
+    if (nb.mismatch) {
+        renderPad("warn")
+        padMsg("⚠ " + padFmt(x.l) + " × " + padFmt(x.w) + (nb.mismatch === "not_in_original" ? " không có trong kiện gốc" : " — kiện gốc đã bán hết cỡ này"), "err")
+    } else {
+        renderPad("ok")
+        padMsg("✓ Dài " + padFmt(x.l) + " · Rộng " + padFmt(x.w), "ok")
+    }
     padTimer = setTimeout(() => { padBuf = ""; renderPad() }, 700)
+}
+/* Soạn lẻ: tấm không có trong kiện gốc / đã bán hết — dải đỏ phủ ĐÚNG thanh tiêu đề trong 2 giây
+   (user chốt 30-11-2026: đậm hơn toast cũ, không che nội dung đang gõ). */
+let padCanhTimer = null
+function padCanhBao(text) {
+    let el = document.getElementById("padCanh")
+    if (!el) {
+        el = document.createElement("div")
+        el.id = "padCanh"
+        el.className = "padCanh"
+        document.body.appendChild(el)
+    }
+    let hd = document.querySelector("#measure .header")
+    // phủ tới mép dưới thanh tiêu đề (thanh tiêu đề nằm cách mép màn bằng lề trang, cuộn thì lên theo)
+    let day = hd ? hd.getBoundingClientRect().bottom : 52
+    el.style.height = Math.max(44, Math.round(day)) + "px"
+    el.innerText = text
+    el.style.display = "flex"
+    clearTimeout(padCanhTimer)
+    padCanhTimer = setTimeout(() => { el.style.display = "none" }, 2000)
 }
 function confirmRemoveBoard(i, title) {
     let b = boards[i]
