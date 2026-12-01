@@ -10,8 +10,9 @@
    · Tải ảnh lên kho XONG mới ghi dòng phieu_do_anh_luot — hàm dọn ảnh chỉ thấy ảnh có dòng.
    · Chụp lại / xoay = ghi đè CÙNG đường dẫn (app không có quyền xoá ảnh) + mã ?v= mới; hàm đọc chỉ ghi
      kết quả khi url dòng vẫn đúng ảnh vừa đọc.
-   · Tự xoay: máy báo tấm nằm DỌC → xoay 90° rồi ĐỌC LẠI (ảnh nghiêng chỉ đọc đúng ~75%); phần lớn chữ
-     ngược → quay 180° cho người soát dễ nhìn, số giữ nguyên. Đừng hỏi máy góc xoay (thử 30-11: luôn trả 0).
+   · Tự xoay: máy báo tấm nằm DỌC → xoay 90° rồi ĐỌC LẠI (ảnh nghiêng chỉ đọc đúng ~75%); có tấm bị báo
+     chữ ngược → quay 180° rồi ĐỌC LẠI, giữ lần ít tấm ngược hơn (v32 — đọc ảnh ngược hay đảo dài/rộng,
+     nhầm 1↔7). Đừng hỏi máy góc xoay (thử 30-11: luôn trả 0).
    · Nén ảnh qua thẻ <img> (chupNen) — createImageBitmap trên Safari bỏ qua cờ xoay EXIF (v30).
    · boards dựng lại từ số máy đọc các lượt (chupDungBoards) — đừng sửa boards trực tiếp ở chế độ này.
    Dùng chung biến/hàm của app.js (boards, currentSessionId, sb, showConfirm, syncToSystem…). */
@@ -398,19 +399,25 @@ async function chupDocMot(t, codeHash) {
         kq = await chupGoiDoc(t, codeHash)
     }
     let tam = (kq.tam || []).map(b => ({ l: b.l, w: b.w, y: b.y, nguoc: !!b.nguoc }))
-    // Phần lớn chữ ngược → quay ảnh 180° cho người soát đọc xuôi; số đã đọc giữ nguyên, vị trí lật lại
+    // ĐỌC HAI CHIỀU (v32, ca thật 30-11 phiếu "A"): đọc ẢNH NGƯỢC thì máy hay đảo dài/rộng, nhầm 1↔7, đọc thừa
+    // tấm — cùng ảnh đó quay xuôi đọc đúng 4/4. Máy KHÔNG báo đủ tấm ngược (lượt 1 chỉ báo 2/4) nên đừng chờ
+    // "quá nửa": có DÙ MỘT tấm bị báo ngược → quay 180°, đọc lại, giữ lần có ÍT tấm ngược hơn (ảnh xuôi
+    // trong các lần thử luôn 0 tấm bị báo ngược). Lần đầu tốt hơn thì lật vị trí chấm theo ảnh đã quay.
     let soNguoc = tam.filter(b => b.nguoc).length
-    if (tam.length && soNguoc * 2 > tam.length && !t.xoay180) {
+    if (soNguoc > 0 && !t.xoay180) {
         let blob = await chupAnhDoc(chupSid + "_" + t.turn)
         let mot = await chupNen(new File([blob], "a.jpg", { type: "image/jpeg" }), true)
         let hai = await chupNen(new File([mot], "b.jpg", { type: "image/jpeg" }), true)
         await chupAnhGhi(chupSid + "_" + t.turn, hai)
         if (chupAnhLocal[t.turn]) try { URL.revokeObjectURL(chupAnhLocal[t.turn]) } catch {}
         chupAnhLocal[t.turn] = URL.createObjectURL(hai)
-        tam = tam.map(b => ({ ...b, y: b.y != null ? 100 - b.y : null, nguoc: !b.nguoc })).reverse()
         t.xoay180 = true; t.url = ""; t.v = Date.now()
         await chupTaiMot(t)
-        await sb.from("phieu_do_anh_luot").update({ may_doc: tam, nha_ai: kq.provider, model: kq.model }).eq("session_id", chupSid).eq("turn", t.turn)
+        let kq2 = await chupGoiDoc(t, codeHash)
+        let tam2 = (kq2.tam || []).map(b => ({ l: b.l, w: b.w, y: b.y, nguoc: !!b.nguoc }))
+        if (tam2.length && tam2.filter(b => b.nguoc).length < soNguoc) { tam = tam2; kq = kq2 }
+        else tam = tam.map(b => ({ ...b, y: b.y != null ? 100 - b.y : null, nguoc: !b.nguoc })).reverse()
+        await sb.from("phieu_do_anh_luot").update({ may_doc: tam, nha_ai: kq.provider, model: kq.model }).eq("session_id", chupSid).eq("turn", t.turn).eq("url", t.url)
     } else if (!kq.daGhi) {
         await sb.from("phieu_do_anh_luot").update({ may_doc: tam, nha_ai: kq.provider, model: kq.model }).eq("session_id", chupSid).eq("turn", t.turn).eq("url", t.url)
     }
