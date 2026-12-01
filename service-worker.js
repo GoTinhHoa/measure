@@ -41,8 +41,11 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
     if (event.request.method !== "GET") return;
     if (new URL(event.request.url).hostname.endsWith("supabase.co")) return;
+    // v38: tệp của chính app hỏi lại máy chủ (cache:"no-cache" — có ETag nên chỉ tốn 1 lượt hỏi 304),
+    // bỏ khoảng giữ 10 phút của GitHub Pages; thư viện CDN giữ như cũ. Request "navigate" không nhận init ⇒ dùng url.
+    let cungNha = new URL(event.request.url).origin === self.location.origin
     event.respondWith(
-        fetch(event.request)
+        (cungNha ? fetch(event.request.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(event.request))
             .then(response => {
                 // Lưu bản mới nhất vào cache
                 let copy = response.clone();

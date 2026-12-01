@@ -1796,7 +1796,7 @@ document.addEventListener("keydown", e => {
 /* SUMMARY */
 function updateSummary() {
     let vol = calcVolumeFromBoards(boards, thickness.value) // Excel-compat
-    summary.innerText = boards.length + " tấm • " + vol.toFixed(4) + " m³"
+    summary.innerHTML = "<span class=nw>" + boards.length + " tấm</span> • <span class=nw>" + vol.toFixed(4) + " m³</span>" // ngắt dòng giữa 2 cụm, không bẻ giữa số (thanh trên chật ở máy 375px)
 }
 
 /* LIST */
@@ -2180,7 +2180,28 @@ window.addEventListener("load", async function () {
     }
 })
 
+/* CẬP NHẬT BẢN MỚI (v38, 01-12-2026) — trước đây đẩy bản mới mà máy thợ cần ~10 phút + mở lại 2 lần mới thấy:
+ *  1. GitHub Pages cho trình duyệt giữ tệp 10 phút (max-age=600), mà version.js nạp qua importScripts mặc định
+ *     đi qua bộ nhớ tạm đó ⇒ updateViaCache:"none" để luôn hỏi máy chủ.
+ *  2. App mở lại từ nền (iOS) không phải điều hướng nên trình duyệt không tự soát bản mới ⇒ reg.update() mỗi lần quay lại.
+ *  3. Bản mới nhận quyền (skipWaiting + clients.claim) nhưng trang vẫn chạy mã cũ ⇒ tự tải lại 1 lần;
+ *     đang gõ dở số trên bàn phím thì chờ tới lúc ẩn app / gõ xong (list tấm đã lưu trong saveState). */
 if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("service-worker.js")
-        .then(() => console.log("PWA ready"));
+    let coBanCu = !!navigator.serviceWorker.controller, daTaiLai = false, choTaiLai = false
+    function taiLaiBanMoi() {
+        if (daTaiLai) return
+        if (typeof padBuf === "string" && padBuf) { choTaiLai = true; return }
+        daTaiLai = true
+        location.reload()
+    }
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (coBanCu) taiLaiBanMoi() })
+    navigator.serviceWorker.register("service-worker.js", { updateViaCache: "none" })
+        .then(reg => {
+            console.log("PWA ready")
+            document.addEventListener("visibilitychange", () => {
+                if (document.hidden) { if (choTaiLai) { choTaiLai = false; padBuf = ""; taiLaiBanMoi() } return }
+                reg.update().catch(() => {})
+            })
+            setInterval(() => { if (!choTaiLai) return; if (!padBuf) { choTaiLai = false; taiLaiBanMoi() } }, 1500)
+        })
 }
