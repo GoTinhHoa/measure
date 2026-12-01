@@ -1021,3 +1021,34 @@ input:focus {
 .chLoi.chLoiTo { font-size: 15px; font-weight: 800; background: #DC2626; color: #fff; }
 
 .giongGhiChu { font-size: 12px; color: var(--tm, #9A8878); margin: -2px 0 6px; }
+
+/* ===== v37 — Bàn phím số KHÍT MỘT MÀN (user chốt 01-12-2026, PA A) =====
+ * Không phải vuốt trên iPhone 7/8 Plus (414×622 khi mở bằng Safari) · iPhone 8 (375×553) · Android 360×640:
+ * 2 thẻ trên gộp 1 hàng mỏng · ô Dài/Rộng + bàn phím dính đáy · danh sách tấm lấp phần giữa và tự cuộn.
+ * Chiều cao lấy từ --hm (JS padDoCao đo khung nhìn thật). Lưới nút / Chụp lượt giữ bố cục cũ. */
+.padMsg:empty { display: none; }
+.padDisp { position: relative; }
+#padMsg { position: absolute; left: 0; right: 0; bottom: 100%; margin: 0 0 6px; min-height: 0; padding: 4px 8px;
+    border-radius: 8px; background: rgba(255,255,255,.96); box-shadow: 0 1px 6px rgba(0,0,0,.12); pointer-events: none; z-index: 2; }
+#measure.padMode { height: 100vh; height: var(--hm, 100dvh); padding: 0; display: none; flex-direction: column; overflow: hidden; }
+#measure.padMode.active { display: flex; }
+#measure.padMode > .header { flex: none; min-height: 44px; padding: 6px 14px; }
+#measure.padMode > .header .headerLogo { height: 30px; }
+#measure.padMode .mTop { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: #fff; border-bottom: 1px solid #EDE8E0; }
+#measure.padMode .mTop .card, #measure.padMode .mTop .summaryBar, #measure.padMode .mTop .summaryBar > div { display: contents !important; } /* !important: thẻ có style="display:flex" viết thẳng */
+#measure.padMode .mTop .mDai, #measure.padMode .mTop .mMoi { display: none; }
+#measure.padMode .mTop button { padding: 7px 10px; font-size: 14px; white-space: nowrap; }
+#measure.padMode .mBack { order: 1; }
+#measure.padMode .summaryText { order: 2; flex: 1; min-width: 0; font-size: 13px; line-height: 1.2; }
+#measure.padMode .turnSelect { order: 3; }
+#measure.padMode .mSum button { order: 4; }
+#measure.padMode .mList { order: 5; }
+#measure.padMode #padCard { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 6px 8px 8px; }
+#measure.padMode .padTop { flex: none; margin-bottom: 4px; }
+#measure.padMode .padView { flex: 1; min-height: 60px; height: auto; margin-bottom: 6px; }
+#measure.padMode .padEmpty { padding-top: 20px; }
+#measure.padMode .padDisp { flex: none; margin-bottom: 6px; }
+#measure.padMode .padDigits { min-height: 34px; font-size: 28px; }
+#measure.padMode .padKeys { flex: none; gap: 6px; }
+/* phím cao theo màn: 622 → 52px · 553 → 46px · 640 → 54px · ≥715 → 60px; không dưới 46px (chạm chuẩn ≥ 44px) */
+#measure.padMode .padKeys button { height: clamp(46px, calc(var(--hm, 640px) * 0.084), 60px); }

@@ -1601,6 +1601,9 @@ function applyInputModeUI() {
     })
     let pc = document.getElementById("padCard")
     if (pc) pc.style.display = pad ? "" : "none"
+    // v37: bàn phím số = màn KHÍT một màn hình (bàn phím dính đáy, danh sách co giãn) — chỉ khi màn đo đang mở
+    document.getElementById("measure").classList.toggle("padMode", pad)
+    padDoCao()
     let cc = document.getElementById("chupCard")
     if (cc) cc.style.display = chup ? "" : "none"
     // Chụp lượt: lượt do mỗi ảnh quyết định → ẩn ô chọn lượt + nút "+ Lượt"
@@ -1609,6 +1612,18 @@ function applyInputModeUI() {
     if (pad) { padBuf = ""; buildPadKeys(); renderPad(); renderPadView() }
     if (chup && typeof chupVao === "function") chupVao()
 }
+/* Chiều cao màn đo = chiều cao THẬT của khung nhìn (Safari co giãn thanh địa chỉ; 100vh của iOS tính cả phần bị che).
+ * Đo bằng JS thay vì chỉ dùng dvh để chạy cả Android/Chrome cũ. */
+function padDoCao() {
+    let m = document.getElementById("measure")
+    if (!m) return
+    let h = (window.visualViewport && window.visualViewport.height) || window.innerHeight
+    m.style.setProperty("--hm", Math.round(h) + "px")
+}
+window.addEventListener("resize", padDoCao)
+window.addEventListener("orientationchange", () => setTimeout(padDoCao, 300))
+if (window.visualViewport) window.visualViewport.addEventListener("resize", padDoCao)
+
 function setPadView(v) {
     padView = v
     try { localStorage.setItem(PAD_VIEW_KEY, v) } catch {}
@@ -1650,10 +1665,7 @@ function renderPad(state) {
     let bD = document.getElementById("padBoxDai"), bR = document.getElementById("padBoxRong")
     bD.className = "padBox" + (state ? " " + state : padBuf.length < n ? " act" : "")
     bR.className = "padBox" + (state ? " " + state : padBuf.length >= n ? " act" : "")
-    if (!state) {
-        if (!padBuf) padMsg(woodUS ? "Gõ 6 số: 3 số dài + 3 số rộng" : "Gõ 4 số: 2 số dài + 2 số rộng")
-        else padMsg(padBuf.length < n ? "Đang gõ dài…" : "Đang gõ rộng…")
-    }
+    if (!state) padMsg("") // v37: bỏ dòng nhắc "Gõ 4 số…" (user chốt 01-12) — ô đang gõ đã tô cam
 }
 function parsePad(s) {
     if (woodUS) return { l: parseFloat(s.slice(0, 2) + "." + s[2]), w: parseFloat(s.slice(3, 5) + "." + s[5]), dl: s[2], dw: s[5] }
@@ -1764,6 +1776,9 @@ function renderPadView(highlightNew) {
         requestAnimationFrame(() => {
             let c = el.querySelector(".padCol.hot")
             if (c) el.scrollLeft = c.offsetLeft - el.clientWidth / 2 + c.offsetWidth / 2
+            // khung danh sách co theo màn nên có khi thấp hơn cột — cuộn dọc cho thấy ô vừa gõ
+            let v = el.querySelector(".padCol .v.new")
+            if (v && v.offsetTop + v.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = v.offsetTop + v.offsetHeight - el.clientHeight + 24
         })
     }
 }
