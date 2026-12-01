@@ -23,7 +23,7 @@ PAD = int(SR * 0.25)
 out = array.array('h'); bang = {}
 for key, text in MUC:
     f = os.path.join(tmp, key + ".wav")
-    subprocess.run(["say", "-v", "Linh", "-r", "210", f"--data-format=LEI16@{SR}", "--file-format=WAVE", "-o", f, text], check=True)
+    subprocess.run(["say", "-v", "Linh", "-r", "320", f"--data-format=LEI16@{SR}", "--file-format=WAVE", "-o", f, text], check=True)
     w = wave.open(f); a = array.array('h', w.readframes(w.getnframes())); w.close()
     nguong = 300
     dau = next((i for i, v in enumerate(a) if abs(v) > nguong), 0)

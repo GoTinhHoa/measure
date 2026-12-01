@@ -59,11 +59,10 @@ Màn Cấu hình có ô **Cách đo**: ⌨️ Bàn phím số (mặc định) | 
 
 **v33 (01-12-2026) — tiếng thu sẵn cho máy KHÔNG có giọng tiếng Việt** (`giongDoc.js`): iPhone 7 Plus iOS 15
 của chị Mến không có giọng Việt, Cài đặt cũng không có để tải ⇒ Safari mượn giọng nước ngoài, nghe lạ.
-Mọi chỗ đọc đi qua `noi(cụm)`: chế độ **Tự động** (mặc định, user chốt) — máy có giọng `vi` thì dùng giọng
-máy như cũ (gán đích danh `utterance.voice`), không có thì phát `giong-linh.m4a` (số 0–99 · "phẩy" · 3 câu
-ngắn, giọng Linh macOS, sinh bằng `scripts/sinh-giong.py` → `giongBang.js`; sửa cách đọc số ở
-`numberToVi` thì sửa cả `read_int` trong script rồi sinh lại). Cài đặt › **Giọng đọc** có Tự động ·
-Thu sẵn · Của máy, nhớ theo máy. ⚠️ **Không khuếch đại** — chỉ hạ đỉnh về 0,88 lúc sinh (đo: đỉnh 0,87);
+Mọi chỗ đọc đi qua `noi(cụm)`: mặc định **Thu sẵn** (v35 — bỏ chế độ Tự động: iPhone 7 Plus iOS 15 vẫn báo có giọng `vi` trong `getVoices()`
+mà đọc ra giọng tiếng Anh, không dò được) phát `giong-linh.m4a` (số 0–99 · "phẩy" · 3 câu
+ngắn, giọng Linh macOS, sinh bằng `scripts/sinh-giong.py` → `giongBang.js`, tốc độ `say -r 320` — v33 để 210 bị chê chậm, "hai lăm, hai ba" 1,36 s → v34 0,9 s; sửa cách đọc số ở
+`numberToVi` thì sửa cả `read_int` trong script rồi sinh lại). Cài đặt › **Giọng đọc**: Thu sẵn · Của máy, nhớ theo máy. ⚠️ **Không khuếch đại** — chỉ hạ đỉnh về 0,88 lúc sinh (đo: đỉnh 0,87);
 bài học v23 bên dưới. Phát qua Web Audio, mở khoá ở lần chạm đầu (iOS chặn phát ngoài thao tác chạm).
 
 ### Lịch sử: đã thử giọng thu sẵn + khuếch đại rồi BỎ (13-08-2026)

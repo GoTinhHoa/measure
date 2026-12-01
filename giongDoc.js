@@ -4,16 +4,16 @@
  * nước ngoài đọc chữ Việt, nghe lạ. Bù lại: tiếng thu sẵn giọng Linh (giong-linh.m4a, sinh bằng
  * scripts/sinh-giong.py trên macOS) gồm số 0–99 · "phẩy" · vài câu ngắn — vị trí trong GIONG_BANG.
  *
- * Chế độ (Cài đặt › Giọng đọc, nhớ theo máy):
- *   'tu'  (mặc định) máy có giọng Việt → dùng giọng máy như cũ; không có → tiếng thu sẵn  (user chốt 01-12)
- *   'thu' luôn tiếng thu sẵn · 'may' luôn giọng máy
+ * Chế độ (Cài đặt › Giọng đọc, nhớ theo máy): 'thu' (MẶC ĐỊNH) tiếng thu sẵn · 'may' giọng máy.
+ * v35: bỏ 'Tự động' — iPhone 7 Plus iOS 15 vẫn BÁO có giọng vi trong getVoices() mà đọc ra giọng tiếng Anh,
+ * nên không dò được máy nào thật sự có giọng Việt. Máy cũ lưu 'tu' → coi như 'thu'.
  * Tiếng thu sẵn phát qua Web Audio (một tệp, xếp lịch từng đoạn) — iOS chặn phát Audio mới ngoài thao tác
  * chạm, nên ngữ cảnh âm thanh được "mở khoá" ở lần chạm đầu tiên.
  */
 const GIONG_KEY = "gth.giongDoc"
 const GIONG_CAU = { phay: "phẩy", sai: "Sai, gõ lại", bo_tam: "Bỏ tấm", da_bo: "Đã bỏ" }
-let giongChe = "tu"
-try { giongChe = localStorage.getItem(GIONG_KEY) || "tu" } catch {}
+let giongChe = "thu"
+try { giongChe = localStorage.getItem(GIONG_KEY) === "may" ? "may" : "thu" } catch {}
 let gCtx = null, gBuf = null, gNap = null, gDangPhat = []
 
 function giongVietMay() {
@@ -21,9 +21,7 @@ function giongVietMay() {
     return (speechSynthesis.getVoices() || []).find(v => /^vi/i.test(v.lang)) || null
 }
 function dungTiengThuSan() {
-    if (giongChe === "thu") return true
-    if (giongChe === "may") return !window.speechSynthesis
-    return !giongVietMay()
+    return giongChe !== "may" || !window.speechSynthesis
 }
 
 function giongMoKhoa() {
@@ -95,9 +93,9 @@ function noi(cum) {
                 // +0,05 giây: bộ giải mã AAC có thể lùi tiếng một chút — khoảng lặng giữa các đoạn là 0,25 giây nên không lấn
                 s.start(t, v[0], v[1] + 0.05)
                 gDangPhat.push(s)
-                t += v[1] + 0.02
+                t += v[1] + 0.01
             })
-            if (i < cum.length - 1) t += 0.12
+            if (i < cum.length - 1) t += 0.07
         })
     }).catch(() => {})
 }
@@ -110,14 +108,14 @@ function setGiongDoc(che) {
     noi([25, 23])
 }
 function renderGiongDoc() {
-    ;["tu", "thu", "may"].forEach(k => {
+    ;["thu", "may"].forEach(k => {
         let b = document.getElementById("giong_" + k)
         if (b) b.classList.toggle("on", giongChe === k)
     })
     let g = document.getElementById("giongGhiChu")
-    if (g) g.innerText = giongVietMay()
-        ? "Máy có giọng tiếng Việt" + (dungTiengThuSan() ? " — đang dùng giọng thu sẵn" : "")
-        : "Máy không có giọng tiếng Việt — đọc bằng giọng thu sẵn"
+    if (g) g.innerText = dungTiengThuSan()
+        ? "Giọng Linh thu sẵn — máy nào cũng giống nhau"
+        : "Giọng của máy — nghe lạ / tiếng Anh thì chọn Thu sẵn"
 }
 if (window.speechSynthesis) speechSynthesis.addEventListener?.("voiceschanged", renderGiongDoc)
 document.addEventListener("DOMContentLoaded", renderGiongDoc)
