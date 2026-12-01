@@ -7,6 +7,9 @@ const urlsToCache = [
     "./style.css",
     "./app.js",
     "./chupLuot.js",
+    "./giongBang.js",
+    "./giongDoc.js",
+    "./giong-linh.m4a",
     "./version.js"
 ];
 

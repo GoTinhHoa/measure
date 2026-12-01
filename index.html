@@ -133,6 +133,15 @@
                     <button type="button" id="cachDoChup" onclick="setInputMode('chup')" style="display:none">📸 Chụp lượt</button>
                 </div>
             </div>
+            <div class="cachDoRow">
+                <span class="fieldLabel" style="margin:0">Giọng đọc</span>
+                <div class="cachDoSeg">
+                    <button type="button" id="giong_tu" onclick="setGiongDoc('tu')">Tự động</button>
+                    <button type="button" id="giong_thu" onclick="setGiongDoc('thu')">Thu sẵn</button>
+                    <button type="button" id="giong_may" onclick="setGiongDoc('may')">Của máy</button>
+                </div>
+            </div>
+            <div class="giongGhiChu" id="giongGhiChu"></div>
             <div class="gridCountRow" id="gridCountRow">
                 <span class="gridCountLabel">Số nút / hàng</span>
                 <button class="smallBtn" onclick="gridMinus()">−</button>
@@ -281,6 +290,8 @@
         </div>
     </div>
 
+    <script src="giongBang.js"></script>
+    <script src="giongDoc.js"></script>
     <script src="app.js"></script>
     <script src="chupLuot.js"></script>
 </body>

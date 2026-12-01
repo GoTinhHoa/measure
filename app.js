@@ -1238,25 +1238,8 @@ function go(screen) {
 }
 
 /* SPEAK */
-function speakNumber(n) {
-    if (!window.speechSynthesis) return
-    speechSynthesis.cancel()
-    let utter = new SpeechSynthesisUtterance(numberToVi(n))
-    utter.lang = "vi-VN"
-    utter.rate = 1.3 // cố ý nhanh — xem CLAUDE.md, đừng chỉnh chậm lại
-    speechSynthesis.speak(utter)
-}
-/* Đọc nhiều câu nối nhau (bàn phím số: "Dài …" rồi "Rộng …") — cùng giọng, cùng tốc độ với speakNumber */
-function speakLines(lines) {
-    if (!window.speechSynthesis) return
-    speechSynthesis.cancel()
-    lines.forEach(t => {
-        let u = new SpeechSynthesisUtterance(t)
-        u.lang = "vi-VN"
-        u.rate = 1.3
-        speechSynthesis.speak(u)
-    })
-}
+// Đọc qua noi() ở giongDoc.js: giọng máy nếu có tiếng Việt, không thì tiếng thu sẵn giọng Linh (v33)
+function speakNumber(n) { noi([n]) }
 function numberToVi(n) {
     const digits = [
         "không", "một", "hai", "ba", "bốn",
@@ -1700,12 +1683,12 @@ function onPadKey(k) {
     if (err) {
         renderPad("err")
         padMsg("✕ " + err + " — gõ lại", "err")
-        speakLines(["Sai, gõ lại"])
+        noi(["sai"])
         if (navigator.vibrate) navigator.vibrate([80, 60, 80])
         padTimer = setTimeout(() => { padBuf = ""; renderPad() }, 1200)
         return
     }
-    speakLines([numberToVi(x.l), numberToVi(x.w)]) // chỉ đọc số: 2523 → "hai lăm" · "hai ba" (user chốt 30-11)
+    noi([x.l, x.w]) // chỉ đọc số: 2523 → "hai lăm" · "hai ba" (user chốt 30-11)
     let nb = addBoard(x.l, x.w)
     if (nb.mismatch) {
         renderPad("warn")
@@ -1739,10 +1722,10 @@ function padCanhBao(text) {
 function confirmRemoveBoard(i, title) {
     let b = boards[i]
     if (!b) return
-    speakLines(["Bỏ tấm " + numberToVi(b.l) + ", " + numberToVi(b.w) + "?"])
+    noi(["bo_tam", b.l, b.w])
     showConfirm(title || ("Bỏ tấm " + padFmt(b.l) + " × " + padFmt(b.w) + "?"),
         padFmt(b.l) + " × " + padFmt(b.w) + " · lượt " + b.turn,
-        () => { deleteBoard(i); speakLines(["Đã bỏ"]) }, "Bỏ tấm")
+        () => { deleteBoard(i); noi(["da_bo"]) }, "Bỏ tấm")
 }
 /* Khung xem trên bàn phím: theo cột dài (giống tờ Lý lịch gỗ) hoặc theo lượt */
 function renderPadView(highlightNew) {

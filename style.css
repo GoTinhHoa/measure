@@ -1019,3 +1019,5 @@ input:focus {
 .chTh.wn { border-color: #F59E0B; }
 .chXem img { max-height: 55vh; }
 .chLoi.chLoiTo { font-size: 15px; font-weight: 800; background: #DC2626; color: #fff; }
+
+.giongGhiChu { font-size: 12px; color: var(--tm, #9A8878); margin: -2px 0 6px; }
