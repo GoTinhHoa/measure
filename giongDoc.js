@@ -24,11 +24,33 @@ function dungTiengThuSan() {
     return giongChe !== "may" || !window.speechSynthesis
 }
 
+/* v36: iPhone gạt công tắc IM LẶNG thì Web Audio bị tắt tiếng (giọng máy speechSynthesis thì không) ⇒
+ * v35 "Thu sẵn" im re. Mẹo chuẩn (thư viện unmute-ios-audio): cho một thẻ <audio> phát VÒNG LẶP tiếng câm —
+ * iOS chuyển phiên âm thanh sang loại "phát media", lúc đó Web Audio kêu cả khi gạt im lặng. */
+let gAmCam = null, gLoi = ""
+function giongTiengCam() {
+    if (gAmCam) return gAmCam
+    let n = 4000, buf = new ArrayBuffer(44 + n), v = new DataView(buf)
+    let ghi = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)) }
+    ghi(0, "RIFF"); v.setUint32(4, 36 + n, true); ghi(8, "WAVEfmt "); v.setUint32(16, 16, true)
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true)
+    v.setUint16(32, 1, true); v.setUint16(34, 8, true); ghi(36, "data"); v.setUint32(40, n, true)
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128) // 8-bit: 128 = im lặng
+    gAmCam = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" })))
+    gAmCam.loop = true
+    gAmCam.setAttribute("playsinline", "")
+    gAmCam.setAttribute("x-webkit-airplay", "deny")
+    return gAmCam
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden && gAmCam) gAmCam.pause() })
+
 function giongMoKhoa() {
+    if (!dungTiengThuSan()) return
     let AC = window.AudioContext || window.webkitAudioContext
     if (!AC) return
+    try { let a = giongTiengCam(); if (a.paused) a.play().catch(() => {}) } catch {}
     if (!gCtx) gCtx = new AC()
-    if (gCtx.state === "suspended") gCtx.resume()
+    if (gCtx.state !== "running") gCtx.resume()
     // Phát 1 mẫu im lặng trong chính thao tác chạm — iOS cần thế mới cho phát về sau
     try { let b = gCtx.createBuffer(1, 1, 22050), s = gCtx.createBufferSource(); s.buffer = b; s.connect(gCtx.destination); s.start(0) } catch {}
 }
@@ -81,6 +103,7 @@ function noi(cum) {
     }
     giongNap().then(buf => {
         giongDung()
+        if (gCtx.state !== "running") gCtx.resume()
         let t = gCtx.currentTime + 0.02
         cum.forEach((c, i) => {
             let doan = typeof c === "number" ? giongDoanSo(c) : [c]
@@ -97,7 +120,15 @@ function noi(cum) {
             })
             if (i < cum.length - 1) t += 0.07
         })
-    }).catch(() => {})
+    }).catch(e => {
+        // Không nạp / giải mã được tiếng thu sẵn → đọc tạm bằng giọng máy cho thợ khỏi mất tiếng, báo ở Cài đặt
+        gLoi = "Không phát được giọng thu sẵn (" + (e && e.message || e) + ") — đang đọc tạm bằng giọng máy"
+        renderGiongDoc()
+        if (window.speechSynthesis) cum.forEach(c => {
+            let u = new SpeechSynthesisUtterance(typeof c === "number" ? numberToVi(c) : (GIONG_CAU[c] || c))
+            u.lang = "vi-VN"; u.rate = 1.3; speechSynthesis.speak(u)
+        })
+    })
 }
 
 /* Cài đặt › Giọng đọc */
@@ -113,7 +144,7 @@ function renderGiongDoc() {
         if (b) b.classList.toggle("on", giongChe === k)
     })
     let g = document.getElementById("giongGhiChu")
-    if (g) g.innerText = dungTiengThuSan()
+    if (g) g.innerText = gLoi && dungTiengThuSan() ? gLoi : dungTiengThuSan()
         ? "Giọng Linh thu sẵn — máy nào cũng giống nhau"
         : "Giọng của máy — nghe lạ / tiếng Anh thì chọn Thu sẵn"
 }

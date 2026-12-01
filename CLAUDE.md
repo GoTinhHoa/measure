@@ -62,8 +62,12 @@ của chị Mến không có giọng Việt, Cài đặt cũng không có để 
 Mọi chỗ đọc đi qua `noi(cụm)`: mặc định **Thu sẵn** (v35 — bỏ chế độ Tự động: iPhone 7 Plus iOS 15 vẫn báo có giọng `vi` trong `getVoices()`
 mà đọc ra giọng tiếng Anh, không dò được) phát `giong-linh.m4a` (số 0–99 · "phẩy" · 3 câu
 ngắn, giọng Linh macOS, sinh bằng `scripts/sinh-giong.py` → `giongBang.js`, tốc độ `say -r 320` — v33 để 210 bị chê chậm, "hai lăm, hai ba" 1,36 s → v34 0,9 s; sửa cách đọc số ở
-`numberToVi` thì sửa cả `read_int` trong script rồi sinh lại). Cài đặt › **Giọng đọc**: Thu sẵn · Của máy, nhớ theo máy. ⚠️ **Không khuếch đại** — chỉ hạ đỉnh về 0,88 lúc sinh (đo: đỉnh 0,87);
-bài học v23 bên dưới. Phát qua Web Audio, mở khoá ở lần chạm đầu (iOS chặn phát ngoài thao tác chạm).
+`numberToVi` thì sửa cả `read_int` trong script rồi sinh lại). Cài đặt › **Giọng đọc**: Thu sẵn · Của máy, nhớ theo máy. v36 — **to hơn**: nâng RMS từng đoạn về −12 dBFS + **hạn mức mềm** (đường bao nhìn trước 4 ms, nhả 60 ms,
+trần 0,84) — chỉ giảm âm lượng quanh đỉnh, KHÔNG bóp sóng (bài học v23 bên dưới). Đo: RMS tb −17,7 → −13,9 dBFS,
+đỉnh 0,91, crest ≥ 2,97. `GIONG_CACHE=<thư mục>` giữ WAV của `say` để chỉnh lại khỏi chờ 10 phút.
+v36 — **công tắc IM LẶNG**: iPhone gạt im lặng thì Web Audio câm (giọng máy thì không) ⇒ phát vòng lặp tiếng câm
+bằng thẻ `<audio>` (mẹo unmute-ios-audio) để iOS chuyển sang phiên "phát media". Nạp/giải mã hỏng → đọc tạm giọng máy
++ báo ở Cài đặt. Phát qua Web Audio, mở khoá ở lần chạm đầu (iOS chặn phát ngoài thao tác chạm).
 
 ### Lịch sử: đã thử giọng thu sẵn + khuếch đại rồi BỎ (13-08-2026)
 
