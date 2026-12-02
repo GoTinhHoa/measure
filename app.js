@@ -1672,8 +1672,8 @@ function parsePad(s) {
     return { l: parseInt(s.slice(0, 2), 10), w: parseInt(s.slice(2, 4), 10) }
 }
 function checkPad(x) {
-    if (x.l < 10 || x.l > 50) return "Dài " + padFmt(x.l) + " dm ngoài khoảng 10–50"
-    if (x.w < 5 || x.w > 70) return "Rộng " + padFmt(x.w) + " cm ngoài khoảng 5–70"
+    if (x.l < 10 || x.l > 60) return "Dài " + padFmt(x.l) + " dm ngoài khoảng 10–60" // v40: có kiện 5,4 m (user 02-12)
+    if (x.w < 7 || x.w > 70) return "Rộng " + padFmt(x.w) + " cm ngoài khoảng 7–70" // v40: rộng nhỏ nhất thực tế 7 cm (user 02-12)
     if (woodUS && "0357".indexOf(x.dl) < 0) return "Dài gỗ Mỹ chỉ lẻ ,0 ,3 ,5 ,7"
     if (woodUS && "05".indexOf(x.dw) < 0) return "Rộng gỗ Mỹ chỉ lẻ ,0 ,5"
     return ""
