@@ -32,6 +32,10 @@ html, body {
     position: relative;
     min-height: 52px;
 }
+/* v39 (user 02-12): iPhone iOS 26 Safari làm mờ dải sát thanh trạng thái — dải đó đang là nền sáng nên phủ mờ lên nửa trên
+ * thanh tiêu đề tối. viewport-fit=cover cho trang vẽ lên tận mép, thanh tiêu đề tự kéo nền tối lên che phần tai thỏ/
+ * Dynamic Island (env = 0 ở máy không tai thỏ, như iPhone 7/8 Plus) ⇒ vùng mờ chỉ còn tối trên tối, chữ nằm dưới. */
+.header { padding-top: calc(12px + env(safe-area-inset-top, 0px)); min-height: calc(52px + env(safe-area-inset-top, 0px)); }
 
 .headerLogo {
     position: absolute;
@@ -1012,7 +1016,7 @@ input:focus {
 .padCol .v.mm.new { outline: 2px solid #1C1209; }
 .padChip.mm { background: #DC2626; border-color: #B91C1C; color: #fff; font-weight: 800; }
 .padChip.mm.new { outline: 2px solid #1C1209; }
-.padCanh { position: fixed; top: 0; left: 0; right: 0; z-index: 99998; display: none; align-items: center; justify-content: center; padding: 0 12px; background: #B91C1C; color: #fff; font-size: 16px; font-weight: 800; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.3); pointer-events: none; }
+.padCanh { position: fixed; top: 0; left: 0; right: 0; z-index: 99998; display: none; align-items: center; justify-content: center; padding: env(safe-area-inset-top, 0px) 12px 0; box-sizing: border-box; background: #B91C1C; color: #fff; font-size: 16px; font-weight: 800; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.3); pointer-events: none; }
 
 /* Chụp lượt · phương án C (v31): 2 thẻ · xem trước ảnh + cảnh báo mờ/tối */
 .chTabs.chTabs2 { grid-template-columns: repeat(2, 1fr); }
@@ -1032,7 +1036,7 @@ input:focus {
     border-radius: 8px; background: rgba(255,255,255,.96); box-shadow: 0 1px 6px rgba(0,0,0,.12); pointer-events: none; z-index: 2; }
 #measure.padMode { height: 100vh; height: var(--hm, 100dvh); padding: 0; display: none; flex-direction: column; overflow: hidden; }
 #measure.padMode.active { display: flex; }
-#measure.padMode > .header { flex: none; min-height: 44px; padding: 6px 14px; }
+#measure.padMode > .header { flex: none; min-height: calc(44px + env(safe-area-inset-top, 0px)); padding: calc(6px + env(safe-area-inset-top, 0px)) 14px 6px; }
 #measure.padMode > .header .headerLogo { height: 30px; }
 #measure.padMode .mTop { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #fff; border-bottom: 1px solid #EDE8E0; }
 #measure.padMode .mTop .card, #measure.padMode .mTop .summaryBar, #measure.padMode .mTop .summaryBar > div { display: contents !important; } /* !important: thẻ có style="display:flex" viết thẳng */
